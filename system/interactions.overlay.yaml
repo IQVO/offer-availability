@@ -1,0 +1,381 @@
+# Interactions of offer-availability (STANDARD.md Part B): every event this
+# context publishes (all through the transactional outbox, all on
+# retailnetwork.offer-availability.events; nothing is analytics-only) and every
+# event it consumes.
+#
+# No outbound rest/mcp/a2a interaction: the context calls no sibling (CLAUDE.md,
+# docs/docs/ddd/bounded-context-canvas.md "The service has no outbound client").
+# The MCP tools (browse_catalog, get_catalog_item, list_listings,
+# get_inventory_feed) and the A2A skills (check_availability, feed_outcome) are
+# read-only queries that raise no event, so no mcp/a2a trigger appears here.
+apiVersion: warehouse/interactions/v1
+application: ../application.yaml
+
+interactions:
+  # --- CreateCatalogItem
+  - id: create-catalog-item-publish-catalog-item-created
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemCreated }
+    business:
+      capability: catalog.catalogue
+      process: catalogue-maintenance
+      useCase: CreateCatalogItem
+      triggers:
+        - { kind: api, via: rest, ref: createCatalogItem, actor: "human:network-merchandiser" }
+      purpose: Announce that a catalogue item (dimensions, weight, hazmat/fragile flags, optional GTIN) now exists and is sellable.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- DiscontinueItem
+  - id: discontinue-item-publish-catalog-item-discontinued
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemDiscontinued }
+    business:
+      capability: catalog.catalogue
+      process: item-discontinuation
+      useCase: DiscontinueItem
+      triggers:
+        - { kind: api, via: rest, ref: discontinueCatalogItem, actor: "human:network-merchandiser" }
+      purpose: Announce that a catalogue item is discontinued, which is final.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: discontinue-item-publish-listing-suppressed
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingSuppressed }
+    business:
+      capability: listing.sellability
+      process: item-discontinuation
+      useCase: DiscontinueItem
+      triggers:
+        - { kind: api, via: rest, ref: discontinueCatalogItem, actor: "human:network-merchandiser" }
+      purpose: Announce, per listing of the discontinued item, that it is SUPPRESSED with reason DISCONTINUED (final, never restored).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- DeclarePackLevel
+  - id: declare-pack-level-publish-catalog-item-packaging-declared
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemPackagingDeclared }
+    business:
+      capability: catalog.packaging
+      process: packaging-maintenance
+      useCase: DeclarePackLevel
+      triggers:
+        - { kind: api, via: rest, ref: declarePackLevel, actor: "human:network-merchandiser" }
+      purpose: Announce a GTIN-identified pack level (EACH, INNER, CASE or PALLET) of a catalogue item with its units per pack.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: declare-pack-level-publish-catalog-item-pack-level-retired
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemPackLevelRetired }
+    business:
+      capability: catalog.packaging
+      process: packaging-maintenance
+      useCase: DeclarePackLevel
+      triggers:
+        - { kind: api, via: rest, ref: declarePackLevel, actor: "human:network-merchandiser" }
+      purpose: Announce that the old GTIN of a pack level is retired when a new GTIN replaces it, before the new level is declared.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- RetirePackLevel
+  - id: retire-pack-level-publish-catalog-item-pack-level-retired
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.catalogitem.CatalogItemPackLevelRetired }
+    business:
+      capability: catalog.packaging
+      process: packaging-maintenance
+      useCase: RetirePackLevel
+      triggers:
+        - { kind: api, via: rest, ref: retirePackLevel, actor: "human:network-merchandiser" }
+      purpose: Announce that the active GTIN of a pack level is retired; it stays resolvable and is never reused.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- CreateListing
+  - id: create-listing-publish-listing-created
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingCreated }
+    business:
+      capability: listing.listings
+      process: listing-creation
+      useCase: CreateListing
+      triggers:
+        - { kind: api, via: rest, ref: createListing, actor: "human:network-merchandiser" }
+      purpose: Announce a new listing of (catalogue item, node, owner) with availability 0 and basis UNKNOWN until the first feed.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: create-listing-publish-listing-suppressed
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingSuppressed }
+    business:
+      capability: listing.sellability
+      process: listing-creation
+      useCase: CreateListing
+      triggers:
+        - { kind: api, via: rest, ref: createListing, actor: "human:network-merchandiser" }
+      purpose: Announce that a listing created on a node that is not sellable, for a discontinued item or for a suspended owner starts SUPPRESSED.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyInventoryFeed
+  - id: apply-inventory-feed-publish-listing-availability-changed
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingAvailabilityChanged }
+    business:
+      capability: listing.availability
+      process: inventory-feed-application
+      useCase: ApplyInventoryFeed
+      triggers:
+        - { kind: api, via: rest, ref: applyInventoryFeed, actor: "agent:vendor-connectivity" }
+      purpose: Announce the new available quantity and basis of each listing a feed line applied, and of each listing a full feed zeroed.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: apply-inventory-feed-publish-inventory-feed-applied
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.inventoryfeed.InventoryFeedApplied }
+    business:
+      capability: listing.availability
+      process: inventory-feed-application
+      useCase: ApplyInventoryFeed
+      triggers:
+        - { kind: api, via: rest, ref: applyInventoryFeed, actor: "agent:vendor-connectivity" }
+      purpose: Announce that a vendor inventory feed reached APPLIED, after the ListingAvailabilityChanged events of the same transaction.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyNodeEvent
+  - id: apply-node-event-publish-listing-suppressed
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingSuppressed }
+    business:
+      capability: listing.sellability
+      process: node-sellability
+      useCase: ApplyNodeEvent
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeActivated, actor: system }
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeSuspended, actor: system }
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeRetired, actor: system }
+      purpose: Announce that a listing is SUPPRESSED when its node is suspended or retired (NODE_NOT_SELLABLE), or when an activated node leaves a suspended owner as the remaining cause.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: apply-node-event-publish-listing-restored
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingRestored }
+    business:
+      capability: listing.sellability
+      process: node-sellability
+      useCase: ApplyNodeEvent
+      triggers:
+        - { kind: event, ref: com.retailnetwork.logistics.node-topology.node.NodeActivated, actor: system }
+      purpose: Announce that a listing is LIVE again when its node became ACTIVE and no other suppression cause holds.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplySellerEvent
+  - id: apply-seller-event-publish-listing-suppressed
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingSuppressed }
+    business:
+      capability: listing.sellability
+      process: seller-sellability
+      useCase: ApplySellerEvent
+      triggers:
+        - { kind: event, ref: com.retailnetwork.partner.seller-inbound.seller.SellerSuspended, actor: system }
+        - { kind: event, ref: com.retailnetwork.partner.seller-inbound.seller.SellerReinstated, actor: system }
+      purpose: Announce that a LIVE listing of a suspended seller is SUPPRESSED (OWNER_SUSPENDED), or that a reinstated seller leaves another cause (node or discontinued item) as the new reason.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: apply-seller-event-publish-listing-restored
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingRestored }
+    business:
+      capability: listing.sellability
+      process: seller-sellability
+      useCase: ApplySellerEvent
+      triggers:
+        - { kind: event, ref: com.retailnetwork.partner.seller-inbound.seller.SellerReinstated, actor: system }
+      purpose: Announce that a listing of a reinstated seller is LIVE again when no other suppression cause holds.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyReceivedStock
+  - id: apply-received-stock-publish-listing-created
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingCreated }
+    business:
+      capability: listing.listings
+      process: received-stock-listing
+      useCase: ApplyReceivedStock
+      triggers:
+        - { kind: event, ref: com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentReceived, actor: system }
+      purpose: Announce the seller's listing created for an item received by an inbound shipment on a node (availability 0, basis UNKNOWN).
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  - id: apply-received-stock-publish-listing-suppressed
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingSuppressed }
+    business:
+      capability: listing.sellability
+      process: received-stock-listing
+      useCase: ApplyReceivedStock
+      triggers:
+        - { kind: event, ref: com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentReceived, actor: system }
+      purpose: Announce that a listing created from received stock starts SUPPRESSED when its node is not sellable, its item is discontinued or its owner is suspended.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+  # --- ApplyReturnCompletion
+  - id: apply-return-completion-publish-listing-availability-changed
+    technology: event.publish
+    operation:
+      asset: offer-availability/asyncapi
+      id: publishOfferAvailabilityEvents
+      effect: write
+      event: { channel: retailnetwork.offer-availability.events, type: com.retailnetwork.commerce.offer-availability.listing.ListingAvailabilityChanged }
+    business:
+      capability: listing.availability
+      process: return-restock
+      useCase: ApplyReturnCompletion
+      triggers:
+        - { kind: event, ref: com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnCompleted, actor: system }
+      purpose: Announce the new available quantity of the owner's listing after the restockable units of a completed return were added.
+      criticality: best-effort
+      onFailure: outbox-retry
+
+subscriptions:
+
+  - id: consume-node-topology-receive-node-topology-events
+    operation:
+      asset: node-topology/asyncapi
+      id: publishNodeTopologyEvents
+      consumerOperation: receiveNodeTopologyEvents
+      event:
+        channel: retailnetwork.node-topology.events
+        types:
+          - com.retailnetwork.logistics.node-topology.node.NodeRegistered
+          - com.retailnetwork.logistics.node-topology.node.NodeActivated
+          - com.retailnetwork.logistics.node-topology.node.NodeSuspended
+          - com.retailnetwork.logistics.node-topology.node.NodeRetired
+    business:
+      capability: listing.sellability
+      process: node-sellability
+      useCases: [ApplyNodeEvent]
+      purpose: Keep NodeStatusView current (node registered, activated, suspended, retired) and suppress or restore the listings of the node accordingly.
+
+  - id: consume-seller-inbound-receive-seller-inbound-events
+    operation:
+      asset: seller-inbound/asyncapi
+      id: publishSellerInboundEvents
+      consumerOperation: receiveSellerInboundEvents
+      event:
+        channel: retailnetwork.seller-inbound.events
+        types:
+          - com.retailnetwork.partner.seller-inbound.seller.SellerSuspended
+          - com.retailnetwork.partner.seller-inbound.seller.SellerReinstated
+    business:
+      capability: listing.sellability
+      process: seller-sellability
+      useCases: [ApplySellerEvent]
+      purpose: Keep SellerStatusView current and suppress (OWNER_SUSPENDED) or restore the seller's listings.
+
+  - id: consume-seller-inbound-receive-seller-inbound-received-stock
+    operation:
+      asset: seller-inbound/asyncapi
+      id: publishSellerInboundEvents
+      consumerOperation: receiveSellerInboundReceivedStock
+      event:
+        channel: retailnetwork.seller-inbound.events
+        types:
+          - com.retailnetwork.partner.seller-inbound.inboundshipment.InboundShipmentReceived
+    business:
+      capability: listing.listings
+      process: received-stock-listing
+      useCases: [ApplyReceivedStock]
+      purpose: Create the seller's listings of the stock an inbound shipment received, for each item that has none on that node.
+
+  - id: consume-customer-returns-receive-customer-returns-return-completions
+    operation:
+      asset: customer-returns/asyncapi
+      id: publishCustomerReturnsEvents
+      consumerOperation: receiveCustomerReturnsReturnCompletions
+      event:
+        channel: retailnetwork.customer-returns.events
+        types:
+          - com.retailnetwork.commerce.customer-returns.returnauthorization.ReturnCompleted
+    business:
+      capability: listing.availability
+      process: return-restock
+      useCases: [ApplyReturnCompletion]
+      purpose: Add the restockable units of a completed return to the available quantity of the owner listings.
