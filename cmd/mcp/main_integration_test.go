@@ -152,7 +152,7 @@ func assertSeededReads(t *testing.T, session *sdk.ClientSession, itemID, listing
 		if err != nil || res.IsError {
 			t.Fatalf("%s: err=%v res=%+v", name, err, res)
 		}
-		return res.StructuredContent.(map[string]any)
+		return plainJSON(res.StructuredContent.(map[string]any))
 	}
 
 	page := call("browse_catalog", map[string]any{})
