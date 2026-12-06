@@ -76,3 +76,15 @@ func newTelemetryRouter(logger *slog.Logger) http.Handler {
 	card := inbounda2a.Card(inbounda2a.Config{AgentURL: testAgentURL, Version: "test"})
 	return newRouter(inbounda2a.Handler(inbounda2a.NewExecutor(inbounda2a.Deps{})), card, logger, "offer-availability-a2a")
 }
+
+func TestRouterDoesNotTraceTheLivenessProbe(t *testing.T) {
+	tp := otel.GetTracerProvider()
+	t.Cleanup(func() { otel.SetTracerProvider(tp) })
+	recorder := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	router := newTelemetryRouter(slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)))
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, "/healthz", nil))
+	if spans := recorder.Ended(); len(spans) != 0 {
+		t.Fatalf("/healthz produced %d spans, want none: probes must stay out of traces", len(spans))
+	}
+}
