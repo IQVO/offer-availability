@@ -2,6 +2,9 @@
 
 package main
 
+// Named to sort BEFORE e2e_*: TestRealWiring stops the shared broker at its end (kafkatest.Stop),
+// and tests run in file-name order.
+//
 // ADR 0017 against a real broker: a consumer whose handler never returns keeps
 // the service READY (/readyz 200) but DEGRADED, and recovers once it moves on.
 
@@ -16,6 +19,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	kafkago "github.com/segmentio/kafka-go"
 
 	inboundhttp "github.com/claudioed/offer-availability/internal/adapters/inbound/http"
 	inboundkafka "github.com/claudioed/offer-availability/internal/adapters/inbound/kafka"
@@ -62,11 +67,18 @@ func TestABlockedConsumerLeavesReadyzAt200ButDegraded(t *testing.T) {
 	kafkatest.SetBrokersEnv(t)
 	brokers := kafkatest.BrokerList(t)
 
-	// A node event to consume; the handler below never returns until released.
-	kafkatest.Produce(t, inboundkafka.NodeTopic, nodeEvent("evt-staleness-1", "NodeRegistered", "node-staleness-probe", "", time.Now().UTC().Format(time.RFC3339)))
+	// A PRIVATE topic: TestRealWiring counts the events of the shared node topic, so this
+	// test must not add one. The consumer is the real NodeConsumer over a real Reader.
+	topic := fmt.Sprintf("%s.staleness-%d", inboundkafka.NodeTopic, time.Now().UnixNano())
+	kafkatest.Produce(t, topic, nodeEvent("evt-staleness-1", "NodeRegistered", "node-staleness-probe", "", time.Now().UTC().Format(time.RFC3339)))
 
 	uc := &blockedNodeUseCase{entered: make(chan struct{}), release: make(chan struct{})}
-	consumer := inboundkafka.NewNodeConsumer(brokerList(brokers), fmt.Sprintf("offer-availability-staleness-%d", time.Now().UnixNano()), uc, nil)
+	group := fmt.Sprintf("offer-availability-staleness-%d", time.Now().UnixNano())
+	consumer := &inboundkafka.NodeConsumer{
+		Reader:  kafkago.NewReader(kafkago.ReaderConfig{Brokers: brokerList(brokers), Topic: topic, GroupID: group}),
+		UseCase: uc,
+		Logger:  slog.Default(),
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- consumer.Run(ctx) }()
@@ -102,8 +114,8 @@ func TestABlockedConsumerLeavesReadyzAt200ButDegraded(t *testing.T) {
 		t.Fatal("the consumer never fetched the event")
 	}
 	// Blocked in the handler: STILL 200 (Kafka and the drain gate are fine), degraded
-	// once the message has been in flight for staleAfter (or earlier if the backlog the
-	// group replays is old). The fresh/idle cases are proved by the unit tests.
+	// once the message has been in flight for staleAfter. The fresh/idle cases are
+	// proved by the unit tests.
 	deadline := time.Now().Add(30 * time.Second)
 	for {
 		code, degraded := readyzBody(t, srv.URL)

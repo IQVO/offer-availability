@@ -69,6 +69,18 @@ func NewProgress(name string) *Progress {
 	return &Progress{name: name, now: time.Now, phase: PhaseFetching}
 }
 
+// progressHolder gives a consumer its Progress on first use, so one built as a
+// struct literal (as the tests do) has it too.
+type progressHolder struct {
+	once sync.Once
+	p    *Progress
+}
+
+func (h *progressHolder) get(name string) *Progress {
+	h.once.Do(func() { h.p = NewProgress(name) })
+	return h.p
+}
+
 // Name is the consumer's short name ("node-topology"); "" on nil.
 func (p *Progress) Name() string {
 	if p == nil {

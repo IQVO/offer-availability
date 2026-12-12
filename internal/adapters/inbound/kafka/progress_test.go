@@ -290,7 +290,10 @@ func TestConsumersExposeTheirProgress(t *testing.T) {
 	_ = n.Close()
 	_ = s.Close()
 	_ = r.Close()
-	if (&NodeConsumer{}).Progress() != nil {
-		t.Fatal("a hand-built consumer has no Progress (nil is inert)")
+	// A hand-built consumer gets its Progress on first use, the same one every time.
+	hand := &NodeConsumer{}
+	first, second := hand.Progress(), hand.Progress()
+	if first == nil || first != second || first.Name() != "node-topology" {
+		t.Fatal("a hand-built consumer has a stable Progress")
 	}
 }

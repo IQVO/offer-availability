@@ -71,8 +71,8 @@ type SellerConsumer struct {
 	// same bound as the node consumer's.
 	DLQ DeadLetterWriter
 
-	sleep    sleepFunc // test hook; nil => real, ctx-cancellable sleep
-	progress *Progress // what the loop is doing (progress.go); nil in a hand-built consumer
+	sleep    sleepFunc      // test hook; nil => real, ctx-cancellable sleep
+	progress progressHolder // what the loop is doing (progress.go)
 }
 
 // NewSellerConsumer builds the consumer reading SellerTopic from brokers under
@@ -86,14 +86,12 @@ func NewSellerConsumer(brokers []string, groupID string, uc sellerEventUseCase, 
 		Logger:   defaultLogger(logger),
 		Ignored:  ignored,
 		DLQ:      newDomainDLQWriter(brokers),
-
-		progress: NewProgress("seller-inbound"),
 	}
 }
 
 // Progress is what the run loop is doing right now (readiness and the lag
-// gauge read it); nil on a hand-built consumer.
-func (c *SellerConsumer) Progress() *Progress { return c.progress }
+// gauge read it); created on first use, so a hand-built consumer has one too.
+func (c *SellerConsumer) Progress() *Progress { return c.progress.get("seller-inbound") }
 
 // Run consumes until ctx is cancelled or the reader fails. A message's offset is
 // committed only after HandleMessage returned nil.
@@ -108,7 +106,7 @@ func (c *SellerConsumer) Run(ctx context.Context) error {
 		retry:  c.Retry,
 		sleep:  c.sleep,
 
-		progress: c.progress,
+		progress: c.Progress(),
 	}
 	if c.DLQ != nil {
 		loop.maxAttempts = domainMaxHandlerAttempts
