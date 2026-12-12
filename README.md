@@ -134,6 +134,7 @@ All settings, the probes, the shutdown order and the outbox runbook: [Configurat
 | `OUTBOX_MAX_ATTEMPTS` | `20` | Outbox attempt cap before a row is excluded from the relay |
 | `RETENTION_INTERVAL` | `1h` | How often the retention janitor deletes expired rows |
 | `SHUTDOWN_DRAIN_DELAY` | `5s` | Drain wait before shutdown completes |
+| `CONSUMER_STALE_AFTER` | `2m` | A consumer behind or stuck for longer is `degraded` on `/readyz` (still 200) |
 | `LOG_LEVEL` | `info` | `debug`/`info`/`warn`/`error` |
 
 `cmd/mcp` reads `DATABASE_URL` (**required**), `MIGRATIONS_DATABASE_URL`
@@ -187,7 +188,7 @@ helm install offer-availability charts/offer-availability \
 Values that matter: `database.url` / `database.existingSecret` (key
 `DATABASE_URL`), `kafka.brokers`, `config.*` (`httpAddr`, `logLevel`,
 `outboxRelayInterval`, `outboxMaxAttempts`, `retentionInterval`,
-`shutdownDrainDelay`, `nodeTopologyConsumerGroup`), the `otel.*` block
+`shutdownDrainDelay`, `consumerStaleAfter`, `nodeTopologyConsumerGroup`), the `otel.*` block
 (`enabled`, `endpoint`, `serviceName`), `environment`, and the optional
 `mcp`, `a2a` and `frontend` components (all `enabled: false` by default).
 Render invariants are asserted by

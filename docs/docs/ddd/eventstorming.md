@@ -138,7 +138,7 @@ flowchart TB
     E3["ListingCreated"]:::event
     X1["delivery-promise<br/>order-sourcing<br/>product-discovery"]:::external
     X2["delivery-promise, order-sourcing<br/>product-discovery, vendor-connectivity"]:::external
-    H8["H8: lag of the consumers is<br/>invisible to readiness"]:::hotspot
+    H8["H8 (resolved, ADR 0017): consumer lag is<br/>degraded on /readyz and a gauge"]:::hotspot
 
     NT --> E0 --> R1
     E0 --> P1
@@ -184,7 +184,7 @@ and is counted (ADR 0014); a received line whose listing exists changes nothing.
 
 ## Hotspots
 
-H1 to H6 were open questions of the design that the code has since settled; H2, H7 and H8 remain. The other inputs of board 3
+H1 to H6 were open questions of the design that the code has since settled, and so was H8 (ADR 0017); H2 and H7 remain. The other inputs of board 3
 (`SellerSuspended`, `SellerReinstated`, `InboundShipmentReceived`) were added by ADR 0013 and ADR 0014 and are not hotspots.
 
 | Hotspot | Question | Status in the code |
@@ -196,4 +196,4 @@ H1 to H6 were open questions of the design that the code has since settled; H2, 
 | H5 | What a zeroed listing carries | Settled: quantity 0, the basis kept, the feed's `asOf` and id stamped |
 | H6 | Vocabulary of the suppression reason | Settled: `NODE_NOT_SELLABLE`, `DISCONTINUED` and, since ADR 0013, `OWNER_SUSPENDED`, one reason shown at a time by precedence (`listing.Reason`, `listing.Sellability.Cause`) |
 | H7 | No contract test here pins the downstream consumers; their list was recomputed on 2026-11-13 from each sibling's inbound Kafka handlers | **Open.** [Integration](/docs/ecosystem/integration) |
-| H8 | While the node-topology or seller-inbound consumer lags, listings keep their last state and `/readyz` stays green | **Open.** Readiness checks Postgres and a broker, not consumer lag ([Troubleshooting](/docs/operations/troubleshooting#kafka-the-outbox-and-the-consumer)) |
+| H8 | While a consumer (node-topology, seller-inbound, customer-returns) lags, listings keep their last state and `/readyz` stays green | **Resolved by ADR 0017.** `/readyz` stays 200 but lists the consumer under `degraded` once it has been behind or stuck for `CONSUMER_STALE_AFTER` (2m), logs one WARN on the transition, and the gauge `availability.consumer.lag_seconds` carries it. Not a 503: reads come from the local database and a lag hits every replica ([Troubleshooting](/docs/operations/troubleshooting#kafka-the-outbox-and-the-consumer)). A reader wedged inside a fetch looks like an idle topic and is not detected |

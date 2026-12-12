@@ -45,7 +45,8 @@ type ReturnsConsumer struct {
 	// with the same bound as the other consumers'.
 	DLQ DeadLetterWriter
 
-	sleep sleepFunc // test hook; nil => real, ctx-cancellable sleep
+	sleep    sleepFunc // test hook; nil => real, ctx-cancellable sleep
+	progress *Progress // what the loop is doing (progress.go); nil in a hand-built consumer
 }
 
 // NewReturnsConsumer builds the consumer reading CustomerReturnsTopic from
@@ -59,8 +60,14 @@ func NewReturnsConsumer(brokers []string, groupID string, uc returnCompletionUse
 		Logger:  defaultLogger(logger),
 		Ignored: ignored,
 		DLQ:     newDomainDLQWriter(brokers),
+
+		progress: NewProgress("customer-returns"),
 	}
 }
+
+// Progress is what the run loop is doing right now (readiness and the lag
+// gauge read it); nil on a hand-built consumer.
+func (c *ReturnsConsumer) Progress() *Progress { return c.progress }
 
 // Run consumes until ctx is cancelled or the reader fails. A message's offset
 // is committed only after HandleMessage returned nil.
@@ -74,6 +81,8 @@ func (c *ReturnsConsumer) Run(ctx context.Context) error {
 		name:   "customer-returns consumer",
 		retry:  c.Retry,
 		sleep:  c.sleep,
+
+		progress: c.progress,
 	}
 	if c.DLQ != nil {
 		loop.maxAttempts = domainMaxHandlerAttempts

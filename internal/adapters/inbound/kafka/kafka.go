@@ -128,6 +128,8 @@ type consumeLoop struct {
 	name   string
 	retry  RetryPolicy
 	sleep  sleepFunc
+	// progress, when set, is told what the loop is doing (progress.go); nil is inert.
+	progress *Progress
 
 	// maxAttempts and deadLetter bound the handling retry: once handle
 	// has failed maxAttempts times for the SAME message, deadLetter is
@@ -186,6 +188,7 @@ func (l *consumeLoop) run(ctx context.Context) error {
 			}
 			if fetchFailures < maxTransientFetchFailures && transientFetchError(err) {
 				fetchFailures++
+				l.progress.OnFetchFailure()
 				l.logger.WarnContext(ctx, l.name+" broker connection stalled or lost; fetching again after the backoff",
 					"error", sanitizeErr(err), "attempt", fetchFailures, "backoff", delay.String())
 				if sleepErr := sleep(ctx, delay); sleepErr != nil {
@@ -197,9 +200,11 @@ func (l *consumeLoop) run(ctx context.Context) error {
 			return err
 		}
 		fetchFailures, delay = 0, policy.Initial
+		l.progress.OnFetch(msg)
 		if err := l.handleWithDeadLetter(ctx, policy, sleep, msg); err != nil {
 			return err
 		}
+		l.progress.OnHandled()
 		// Commit ONLY now. A commit that fails is retried too: the work is
 		// already durable, and if the process dies first the redelivery is
 		// skipped by the processed-event claim.
@@ -208,6 +213,7 @@ func (l *consumeLoop) run(ctx context.Context) error {
 		}); err != nil {
 			return err
 		}
+		l.progress.OnCommit()
 	}
 }
 
