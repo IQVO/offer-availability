@@ -18,7 +18,7 @@ The envelope and type catalogue are decided in [ADR 0004](/docs/adr/0004-cloudev
 | --- | --- |
 | Produced topic | `retailnetwork.offer-availability.events` (the only one; there is no analytics topic) |
 | Consumed topic | `retailnetwork.node-topology.events`, dead letters to `retailnetwork.node-topology.events.dlq` |
-| Broker | The fleet's single Kafka broker (`localhost:9092` from the host in the kind cluster) |
+| Broker | The fleet's single Kafka broker (`localhost:9092` from the host in the k3s cluster) |
 | Kafka key | The aggregate root id (the CloudEvents `subject`): `catalogItemId`, `listingId` or `feedId` |
 | Content type header | `application/cloudevents+json; charset=UTF-8` (structured mode) |
 | `specversion` | `1.0` |

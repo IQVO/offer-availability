@@ -16,7 +16,7 @@ broker on `29392`; the commands below use the defaults (`8080`, `8090`, `8093`) 
 
 - Go (the version in `go.mod`), `make`, `curl`, Docker (for the throwaway Postgres and Kafka, and for
   `make integration`, which starts its own containers).
-- A reachable PostgreSQL 16 and **one** Kafka broker. In the fleet's kind cluster the single broker is reachable from
+- A reachable PostgreSQL 16 and **one** Kafka broker. In the fleet's k3s cluster the single broker is reachable from
   the host at `localhost:9092`; the docker-compose Kafka is retired. For a stand-alone run use the throwaway
   containers below and stop them afterwards.
 
@@ -52,7 +52,7 @@ docker run -d --name oa-kafka -p 9092:9092 \
   apache/kafka:3.9.0
 ```
 
-Skip the broker container when the kind cluster's broker already listens on `localhost:9092`, and never point a local
+Skip the broker container when the k3s cluster's broker already listens on `localhost:9092`, and never point a local
 process at a shared topic with a shared consumer group: pick your own `NODE_TOPOLOGY_CONSUMER_GROUP`.
 
 The service never creates topics through an admin API; the producer and the dead-letter writer set
