@@ -107,6 +107,9 @@ config:
   # touch every listing of a node), bounding per-node lock time.
   feedApplyChunkSize: 500
   retentionInterval: "1h"            # RETENTION_INTERVAL: how often the janitor deletes expired rows
+  # CONSUMER_STALE_AFTER (ADR 0017): a Kafka consumer behind or stuck for longer
+  # than this shows as `degraded` in the /readyz body; /readyz still answers 200.
+  consumerStaleAfter: "2m"
   # SHUTDOWN_DRAIN_DELAY: wait after /readyz flips before the listener closes.
   # Whole seconds / minutes / milliseconds only ("5s", "1m", "500ms", "0"):
   # the chart adds it to the shutdown budget checked against

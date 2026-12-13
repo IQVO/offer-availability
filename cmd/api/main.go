@@ -12,6 +12,7 @@
 //	OUTBOX_RELAY_INTERVAL    relay poll interval (Go duration or seconds, default 1s)
 //	OUTBOX_MAX_ATTEMPTS      failures before the relay excludes a row (default 20, 0 = unlimited; ADR 0005)
 //	SHUTDOWN_DRAIN_DELAY     wait after flipping /readyz before closing (default 5s)
+//	CONSUMER_STALE_AFTER     a Kafka consumer behind or stuck for longer shows as degraded on /readyz, still 200 (default 2m; ADR 0017)
 //	LOG_LEVEL                debug|info|warn|error (default info)
 //	OTEL_SERVICE_NAME            service.name of spans and metrics (default offer-availability)
 //	OTEL_EXPORTER_OTLP_ENDPOINT  Collector OTLP/gRPC endpoint (default telemetry.DefaultEndpoint); export never blocks

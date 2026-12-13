@@ -81,12 +81,18 @@ func run(ctx context.Context) error {
 	httpServer := &http.Server{Addr: cfg.addr, Handler: handler, ReadHeaderTimeout: defaultReadHeaderLimit}
 
 	relay, stopRelay := startOutboxRelay(ad.outbox, cfg, logger)
-	consumer, stopConsumer := startNodeConsumer(usecases.NewApplyNodeEvent(ad.deps), cfg, logger)
-	sellers, stopSellers := startSellerConsumer(usecases.NewApplySellerEvent(ad.deps), usecases.NewApplyReceivedStock(ad.deps), sellerMetrics, cfg, logger)
-	returns, stopReturns := startReturnsConsumer(usecases.NewApplyReturnCompletion(ad.deps), returnsMetrics, cfg, logger)
+	consumer, stopConsumer, nodeProgress := startNodeConsumer(usecases.NewApplyNodeEvent(ad.deps), cfg, logger)
+	sellers, stopSellers, sellerProgress := startSellerConsumer(usecases.NewApplySellerEvent(ad.deps), usecases.NewApplyReceivedStock(ad.deps), sellerMetrics, cfg, logger)
+	returns, stopReturns, returnsProgress := startReturnsConsumer(usecases.NewApplyReturnCompletion(ad.deps), returnsMetrics, cfg, logger)
 	janitor, stopJanitor := startJanitor(ad.retention, cfg, logger)
 	workers := []*worker{relay, consumer, sellers, returns, janitor}
 	stops := []func(){stopRelay, stopConsumer, stopSellers, stopReturns, stopJanitor}
+	// Before the listener binds: /readyz reports a lagging consumer as degraded (ADR 0017).
+	if err := wireConsumerStaleness(readiness, cfg.staleAfter, nodeProgress, sellerProgress, returnsProgress); err != nil {
+		stopAll(logger, workers, stops)
+		_ = httpServer.Close()
+		return err
+	}
 	return serveUntilSignal(ctx, logger, httpServer, readiness, cfg.drainDelay, workers, stops)
 }
 

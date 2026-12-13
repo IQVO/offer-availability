@@ -66,7 +66,8 @@ type NodeConsumer struct {
 	// can never be applied goes there at once.
 	DLQ DeadLetterWriter
 
-	sleep sleepFunc // test hook; nil => real, ctx-cancellable sleep
+	sleep    sleepFunc      // test hook; nil => real, ctx-cancellable sleep
+	progress progressHolder // what the loop is doing (progress.go)
 }
 
 // NewNodeConsumer builds the consumer reading NodeTopic from brokers under
@@ -81,6 +82,10 @@ func NewNodeConsumer(brokers []string, groupID string, uc nodeEventUseCase, logg
 	}
 }
 
+// Progress is what the run loop is doing right now (readiness and the lag
+// gauge read it); created on first use, so a hand-built consumer has one too.
+func (c *NodeConsumer) Progress() *Progress { return c.progress.get("node-topology") }
+
 // Run consumes until ctx is cancelled or the reader fails. A message's offset is
 // committed only after HandleMessage returned nil.
 func (c *NodeConsumer) Run(ctx context.Context) error {
@@ -91,6 +96,8 @@ func (c *NodeConsumer) Run(ctx context.Context) error {
 		name:   "node-topology consumer",
 		retry:  c.Retry,
 		sleep:  c.sleep,
+
+		progress: c.Progress(),
 	}
 	if c.DLQ != nil {
 		loop.maxAttempts = domainMaxHandlerAttempts

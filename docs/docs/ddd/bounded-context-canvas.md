@@ -221,8 +221,9 @@ Catalog Item), **Available Quantity**, **Availability Basis** `PHYSICAL` / `THRO
 
 ## Verification Metrics
 
-One instrument exists: `availability.inventory_feeds.applied` (counter, one increment per feed outcome `applied`,
-`superseded`, `failed` or `rejected`, with `reason` on the last two); see
+Two instruments exist: `availability.inventory_feeds.applied` (counter, one increment per feed outcome `applied`,
+`superseded`, `failed` or `rejected`, with `reason` on the last two) and `availability.consumer.lag_seconds` (gauge per
+Kafka consumer, ADR 0017); see
 [Observability](/docs/operations/observability#metrics). Proposed, not built: apply latency percentiles, the share of
 stale lines, suppression lag after `NodeSuspended` or `NodeRetired`, and outbox lag.
 

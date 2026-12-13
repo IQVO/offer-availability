@@ -47,8 +47,9 @@ aggregator's context map; this repository holds the contract of its own side onl
   its `processed_events` row commit together, so a redelivery is skipped. A transient failure is retried five times with
   200 ms to 5 s backoff and then the message goes to `retailnetwork.node-topology.events.dlq`; an event that can never be
   applied goes there at once; a message that is not a CloudEvent is skipped with a WARN. While the consumer is behind,
-  listings keep their last state (no event means no change) and `/readyz` stays green: readiness checks Postgres and a
-  broker, not consumer lag.
+  listings keep their last state (no event means no change) and `/readyz` stays 200: readiness checks Postgres and a
+  broker. A consumer behind or stuck for more than `CONSUMER_STALE_AFTER` (2m) is listed under `degraded` in the
+  `/readyz` body and in `availability.consumer.lag_seconds` (ADR 0017); the pod is not taken out of rotation.
 - **Ordering assumption.** node-topology keys its events by `nodeId`, so one node's events arrive in order; an observation
   older than the stored status is ignored anyway, and `RETIRED` is final.
 

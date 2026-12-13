@@ -15,6 +15,8 @@ const maxBodyBytes = 64 << 10
 
 type statusBody struct {
 	Status string `json:"status"`
+	// Degraded names the signals that are stale; /readyz only, omitted when none.
+	Degraded []string `json:"degraded,omitempty"`
 }
 
 // problemDetail is the RFC 9457 application/problem+json body.

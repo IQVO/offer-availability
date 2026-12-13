@@ -33,6 +33,7 @@ and `environment` (the mcp and a2a components get `<name>-mcp` and `<name>-a2a` 
 | Instrument | Type | Unit | Attributes | Emitted by |
 | --- | --- | --- | --- | --- |
 | `availability.inventory_feeds.applied` (Prometheus `availability_inventory_feeds_applied_total`) | Int64 counter | `{feed}` | `outcome` = `applied` \| `superseded` \| `failed` \| `rejected`; `reason` on `failed` and `rejected` only | `cmd/api` (`internal/adapters/outbound/telemetry/feed_metrics.go`, meter `github.com/claudioed/offer-availability`) |
+| `availability.consumer.lag_seconds` (Prometheus `availability_consumer_lag_seconds`) | Float64 observable gauge | `s` | `consumer` = `node-topology` \| `seller-inbound` \| `customer-returns` | `cmd/api` (`internal/adapters/outbound/telemetry/consumer_metrics.go`, fed by the consumers' `Progress`; ADR 0017) |
 | `http.server.request.duration` (Prometheus `http_server_request_duration_seconds`) | histogram | `s` | HTTP method, `http.route`, status code (set by `otelchimetric`) | all three binaries (`otelchimetric.NewServerRequestDuration`) |
 | Go runtime metrics (goroutines, memory used, GC) | gauges / counters | per OTel runtime contrib | runtime defaults | all three binaries (`runtime.Start`) |
 
@@ -40,8 +41,11 @@ and `environment` (the mcp and a2a components get `<name>-mcp` and `<name>-a2a` 
 `negative-availability`, `feed-already-applied`, `concurrent-update`, `validation-failed`, or `internal-error` for
 anything else (a database error, a bug). The four outcomes mean: `applied` (listings changed), `superseded` (a newer feed
 of the node was already applied, stored as `SUPERSEDED`), `failed` (stored as `FAILED`, the REST answer is 422) and
-`rejected` (refused with nothing recorded, for example an already-applied feed id). There is no instrument for the outbox
-backlog, relay attempts or consumer lag: read those from SQL and the logs ([Runbook](/docs/operations/runbook)).
+`rejected` (refused with nothing recorded, for example an already-applied feed id). `availability.consumer.lag_seconds` is
+the age of the message a consumer is working on, or how long it has been stuck (handler, dead-letter publish, commit
+retry); 0 while it waits on a quiet topic. Past `CONSUMER_STALE_AFTER` (2m) the consumer is also `degraded` on `/readyz`,
+which stays 200 (ADR 0017). There is no instrument for the outbox backlog or relay attempts: read those from SQL and the
+logs ([Runbook](/docs/operations/runbook)).
 
 ## Traces
 
