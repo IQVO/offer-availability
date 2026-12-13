@@ -18,6 +18,7 @@ no alternative runtime and no log sink.
 | `OUTBOX_MAX_ATTEMPTS` | `20` | Failures before the relay excludes a row; `0` = unlimited (ADR 0005). |
 | `RETENTION_INTERVAL` | `1h` | How often the janitor deletes idempotency keys older than 24 h and feeds and processed events older than 30 days. |
 | `SHUTDOWN_DRAIN_DELAY` | `5s` | Wait between flipping `/readyz` to 503 and closing the listener; `0` disables. |
+| `CONSUMER_STALE_AFTER` | `2m` | A Kafka consumer behind or stuck for longer is listed as `degraded` in the `/readyz` body (still 200, ADR 0017). |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error`. |
 | `OTEL_SERVICE_NAME` | `offer-availability` | `service.name` of spans and metrics (ADR 0009). |
 | `OTEL_EXPORTER_OTLP_ENDPOINT` | `localhost:4317` | Collector OTLP/gRPC, `host:port` or URL; export never blocks. |
@@ -43,7 +44,8 @@ Room for the whole sequence: 5 + 10 + 10 s, so a pod needs a termination grace o
 
 - `GET /healthz` is liveness: 200 `{"status":"ok"}` while the process serves, even
   while draining or while a dependency is down.
-- `GET /readyz` is 200 `{"status":"ready"}` only if the drain gate is open, Postgres
+- `GET /readyz` is 200 `{"status":"ready"}` (plus `"degraded":["node-topology-consumer"]` while a consumer is behind or
+  stuck for more than `CONSUMER_STALE_AFTER`, still 200: ADR 0017) only if the drain gate is open, Postgres
   answers a ping and a Kafka broker answers a metadata request. The request names
   no topics (an empty, non-nil list), so it never creates a topic and does not need
   the output topic to exist; a fresh connection is dialled on every check. While
@@ -102,7 +104,7 @@ capabilities dropped and the `RuntimeDefault` seccomp profile; `/healthz` backs 
 | `config.sellerInboundConsumerGroup` | `SELLER_INBOUND_CONSUMER_GROUP` | Required, no default; stable and service-prefixed. |
 | `config.customerReturnsConsumerGroup` | `CUSTOMER_RETURNS_CONSUMER_GROUP` | Required, no default; stable and service-prefixed (proposed `offer-availability-customer-returns`). |
 | `otel.endpoint`, `otel.serviceName` (`<name>-mcp` for the mcp component, `<name>-a2a` for the a2a component), `image.tag` or appVersion, `environment` | `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_SERVICE_NAME`, `SERVICE_VERSION`, `ENVIRONMENT` | `otel.enabled=false` renders no `OTEL_*` env; `extraEnv` may not set these four. |
-| `config.httpAddr`, `logLevel`, `outboxRelayInterval`, `outboxMaxAttempts`, `retentionInterval`, `shutdownDrainDelay` | `HTTP_ADDR`, `LOG_LEVEL`, `OUTBOX_RELAY_INTERVAL`, `OUTBOX_MAX_ATTEMPTS`, `RETENTION_INTERVAL`, `SHUTDOWN_DRAIN_DELAY` | Defaults repeat the binary's; the render test checks they agree. |
+| `config.httpAddr`, `logLevel`, `outboxRelayInterval`, `outboxMaxAttempts`, `retentionInterval`, `shutdownDrainDelay`, `consumerStaleAfter` | `HTTP_ADDR`, `LOG_LEVEL`, `OUTBOX_RELAY_INTERVAL`, `OUTBOX_MAX_ATTEMPTS`, `RETENTION_INTERVAL`, `SHUTDOWN_DRAIN_DELAY`, `CONSUMER_STALE_AFTER` | Defaults repeat the binary's; the render test checks they agree. |
 
 The chart fails at render for: no database source, no or blank `kafka.brokers`, an empty `config.nodeTopologyConsumerGroup`, any `*_MODE`
 variable in `extraEnv`, and a `terminationGracePeriodSeconds` below `SHUTDOWN_DRAIN_DELAY` + 25 s (the shutdown budget above is drain delay +

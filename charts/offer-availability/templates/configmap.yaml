@@ -22,4 +22,5 @@ data:
   OUTBOX_MAX_ATTEMPTS: {{ .Values.config.outboxMaxAttempts | quote }}
   FEED_APPLY_CHUNK_SIZE: {{ .Values.config.feedApplyChunkSize | quote }}
   RETENTION_INTERVAL: {{ .Values.config.retentionInterval | quote }}
+  CONSUMER_STALE_AFTER: {{ .Values.config.consumerStaleAfter | quote }}
   SHUTDOWN_DRAIN_DELAY: {{ .Values.config.shutdownDrainDelay | quote }}

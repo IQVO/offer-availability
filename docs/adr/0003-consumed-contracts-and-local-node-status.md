@@ -6,6 +6,10 @@ Accepted (2026-10-23). Design source: retail-network-docs `model/model.yaml`
 (`inbound`, `consumes`, `read_models`, `policies`, `sync_calls`) and
 `contracts-delta.md`.
 
+2026-12-12: the consequence "a node's status can lag its true status by the consumer lag" is amended by
+[ADR 0017](./0017-consumer-staleness-is-degraded-not-unready.md): a consumer that is behind or stuck is reported as
+`degraded` on `/readyz` (still 200) and by a lag gauge.
+
 ## Context
 
 offer-availability consumes events from one context, node-topology, calls no
