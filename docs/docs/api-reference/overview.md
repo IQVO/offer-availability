@@ -19,7 +19,7 @@ responses.
 
 | Interface | Source of truth | Notes |
 | --- | --- | --- |
-| REST | `apis/openapi.yaml` (OpenAPI 3.0.3, version 0.1.0) | The pages under *REST* are generated from the spec with `npm run gen-api-docs`; do not edit them by hand. The spec names one server, `http://localhost:8080`; through Kong in the kind cluster the base is `http://localhost:8000/api/offer-availability` (prefix stripped before the routes). |
+| REST | `apis/openapi.yaml` (OpenAPI 3.0.3, version 0.1.0) | The pages under *REST* are generated from the spec with `npm run gen-api-docs`; do not edit them by hand. The spec names one server, `http://localhost:8080`; through Kong in the k3s cluster the base is `http://localhost:8000/api/offer-availability` (prefix stripped before the routes). |
 | Events | `apis/asyncapi.yaml` (AsyncAPI 3.0.0, version 1.0.0) | Nine published CloudEvents types on `retailnetwork.offer-availability.events` and four consumed; see the [event catalogue](/docs/api-reference/events) and [Domain events](/docs/ddd/domain-events). |
 | MCP | [ADR 0007](/docs/adr/0007-mcp-server-adoption), `internal/adapters/inbound/mcp` | `cmd/mcp` serves Streamable HTTP on `/mcp` and `/` (port 8090; through Kong `/api/mcp/offer-availability`). Four read-only tools, no write tool: `browse_catalog`, `get_catalog_item`, `list_listings`, `get_inventory_feed`. No auth, by fleet decision. See [MCP tools](/docs/mcp/tools). |
 | A2A | [ADR 0010](/docs/adr/0010-a2a-inbound-adapter), `internal/adapters/inbound/a2a` | `cmd/a2a` serves JSON-RPC 2.0 on `/` and `/a2a` (port 8093; through Kong `/api/a2a/offer-availability`) and the Agent Card at `/.well-known/agent-card.json`. Two read-only skills, no write skill: `check_availability` and `feed_outcome`. No auth, by fleet decision. |

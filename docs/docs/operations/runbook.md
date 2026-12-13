@@ -83,7 +83,7 @@ The chart fails at render for: no database source, no or blank `kafka.brokers`, 
 | `database.url` or `database.existingSecret` (+ `existingSecretKey`, default `DATABASE_URL`) | `DATABASE_URL` | Required; always a `secretKeyRef`. |
 | `database.migrationsExistingSecretKey` | `MIGRATIONS_DATABASE_URL` | Optional `secretKeyRef`; the binary falls back to `DATABASE_URL`. |
 | `kafka.brokers` | `KAFKA_BROKERS` | Required (api only). |
-| `config.nodeTopologyConsumerGroup` | `NODE_TOPOLOGY_CONSUMER_GROUP` | Required, no default; stable and service-prefixed (the kind release uses `offer-availability-node-topology`). |
+| `config.nodeTopologyConsumerGroup` | `NODE_TOPOLOGY_CONSUMER_GROUP` | Required, no default; stable and service-prefixed (the k3s release uses `offer-availability-node-topology`). |
 | `config.sellerInboundConsumerGroup` | `SELLER_INBOUND_CONSUMER_GROUP` | Required, no default; stable and service-prefixed (proposed `offer-availability-seller-inbound`). |
 | `config.customerReturnsConsumerGroup` | `CUSTOMER_RETURNS_CONSUMER_GROUP` | Required, no default; stable and service-prefixed (proposed `offer-availability-customer-returns`). |
 | `config.httpAddr`, `logLevel`, `outboxRelayInterval`, `outboxMaxAttempts`, `retentionInterval`, `shutdownDrainDelay` | `HTTP_ADDR`, `LOG_LEVEL`, `OUTBOX_RELAY_INTERVAL`, `OUTBOX_MAX_ATTEMPTS`, `RETENTION_INTERVAL`, `SHUTDOWN_DRAIN_DELAY` | Defaults repeat the binary's; the render test checks they agree. |
@@ -234,7 +234,7 @@ SELECT feed_id, node_id, state, line_count, applied_count, stale_count, zeroed_c
 
 - **Logs**: follow Grafana Loki with the label `app=offer-availability` (JSON `slog` lines on stdout); raise
   `config.logLevel` to `debug` to see exporter errors.
-- **Consumer group state** (the kind broker): `kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe
+- **Consumer group state** (the k3s broker): `kafka-consumer-groups.sh --bootstrap-server localhost:9092 --describe
   --group offer-availability-node-topology`. An empty answer for a running pod means the consumer has no assignment.
 - **A feed is stuck FAILED**: it is recorded on purpose (ADR 0005); the vendor corrects the lines and re-sends the same
   `feedId`, which is allowed for a FAILED feed.
