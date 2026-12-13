@@ -51,9 +51,9 @@ binary_env() {
 # Word splitting is safe: the names are [A-Z0-9_] only (bash 3.2 has no mapfile).
 # shellcheck disable=SC2207
 vars=($(binary_env))
-(( ${#vars[@]} == 13 )) || fail "found ${#vars[@]} env constants (${vars[*]}), want the 13 of docs/docs/operations/before-first-release.md row 8; the scan is looking in the wrong place or the binary changed"
+(( ${#vars[@]} == 14 )) || fail "found ${#vars[@]} env constants (${vars[*]}), want the 14 of docs/docs/operations/before-first-release.md row 8; the scan is looking in the wrong place or the binary changed"
 for var in DATABASE_URL MIGRATIONS_DATABASE_URL KAFKA_BROKERS NODE_TOPOLOGY_CONSUMER_GROUP SELLER_INBOUND_CONSUMER_GROUP CUSTOMER_RETURNS_CONSUMER_GROUP HTTP_ADDR \
-  OUTBOX_RELAY_INTERVAL OUTBOX_MAX_ATTEMPTS FEED_APPLY_CHUNK_SIZE RETENTION_INTERVAL SHUTDOWN_DRAIN_DELAY LOG_LEVEL; do
+  OUTBOX_RELAY_INTERVAL OUTBOX_MAX_ATTEMPTS FEED_APPLY_CHUNK_SIZE RETENTION_INTERVAL SHUTDOWN_DRAIN_DELAY CONSUMER_STALE_AFTER LOG_LEVEL; do
   [[ " ${vars[*]} " == *" $var "* ]] || fail "the binary no longer reads $var (update the chart and this test)"
 done
 for var in "${vars[@]}"; do
@@ -126,11 +126,11 @@ if grep -qE 'NODE_TOPOLOGY_CONSUMER_GROUP|SELLER_INBOUND_CONSUMER_GROUP|CUSTOMER
   fail "the consumer group must never be derived from the pod (fieldRef)"
 fi
 # A tuned config.* value reaches both the ConfigMap and the Deployment.
-tuned_args=("${base[@]}" --set config.outboxRelayInterval=7s --set config.outboxMaxAttempts=5 --set config.retentionInterval=30m
+tuned_args=("${base[@]}" --set config.outboxRelayInterval=7s --set config.outboxMaxAttempts=5 --set config.retentionInterval=30m --set config.consumerStaleAfter=45s
   --set config.logLevel=debug --set config.httpAddr=:9000 --set config.shutdownDrainDelay=2s)
 tuned_cm="$(helm template "$release" "$chart_dir" "${tuned_args[@]}" --show-only templates/configmap.yaml)"
 tuned_dep="$(helm template "$release" "$chart_dir" "${tuned_args[@]}" --show-only templates/deployment.yaml)"
-for kv in OUTBOX_RELAY_INTERVAL=7s OUTBOX_MAX_ATTEMPTS=5 RETENTION_INTERVAL=30m LOG_LEVEL=debug HTTP_ADDR=:9000 SHUTDOWN_DRAIN_DELAY=2s; do
+for kv in OUTBOX_RELAY_INTERVAL=7s OUTBOX_MAX_ATTEMPTS=5 RETENTION_INTERVAL=30m CONSUMER_STALE_AFTER=45s LOG_LEVEL=debug HTTP_ADDR=:9000 SHUTDOWN_DRAIN_DELAY=2s; do
   grep -q "^  ${kv%%=*}: \"${kv#*=}\"" <<<"$tuned_cm" || fail "${kv%%=*} is not rendered into the ConfigMap"
   [[ "$(env_value "$tuned_dep" "${kv%%=*}")" == "${kv#*=}" ]] || fail "${kv%%=*} is not rendered into the Deployment"
 done
@@ -147,6 +147,8 @@ grep -qE 'defaultShutdownDrain[[:space:]]*=[[:space:]]*5 \* time.Second' "$repo_
   && [[ "$(env_value "$deployment" SHUTDOWN_DRAIN_DELAY)" == "5s" ]] || fail "the chart's SHUTDOWN_DRAIN_DELAY default differs from defaultShutdownDrain"
 grep -qE 'defaultRetentionEvery[[:space:]]*=[[:space:]]*time.Hour' "$repo_dir/cmd/api/config.go" \
   && [[ "$(env_value "$deployment" RETENTION_INTERVAL)" == "1h" ]] || fail "the chart's RETENTION_INTERVAL default differs from defaultRetentionEvery"
+grep -qE 'defaultConsumerStale[[:space:]]*=[[:space:]]*2 \* time.Minute' "$repo_dir/cmd/api/config.go" \
+  && [[ "$(env_value "$deployment" CONSUMER_STALE_AFTER)" == "2m" ]] || fail "the chart's CONSUMER_STALE_AFTER default differs from defaultConsumerStale"
 grep -qE 'defaultHTTPAddr[[:space:]]*=[[:space:]]*":8080"' "$repo_dir/cmd/api/config.go" \
   && [[ "$(env_value "$deployment" HTTP_ADDR)" == ":8080" ]] || fail "the chart's HTTP_ADDR default differs from defaultHTTPAddr"
 

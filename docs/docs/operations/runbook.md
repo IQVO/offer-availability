@@ -185,7 +185,8 @@ kafka-console-consumer.sh --bootstrap-server localhost:9092 --topic retailnetwor
   `availability_inventory_feeds_applied_total` business panel, Go runtime and Loki logs. Alert rules: 5xx ratio, pod
   restarts and the availability/latency burn-rate SLOs. Details and the instrument list: [Observability](/docs/operations/observability).
 - Business panels are fed by `availability.inventory_feeds.applied` only; there is no panel or alert for the outbox
-  backlog, dead letters or consumer lag. Use the SQL below and the logs for ground truth.
+  backlog or dead letters. Consumer lag is the gauge `availability.consumer.lag_seconds{consumer}` and the `degraded`
+  list of `/readyz` (200 even then, ADR 0017); no alert rule ships on it. Use the SQL below and the logs for ground truth.
 
 ## Failure modes
 

@@ -35,6 +35,12 @@ type Readiness struct {
 	mu        sync.Mutex
 	checkedAt time.Time
 	failing   []string
+
+	// signals are the DEGRADED indicators (degraded.go): reported in the
+	// /readyz body, never a reason to answer 503.
+	signals  []Signal
+	sigMu    sync.Mutex
+	sigState map[string]bool
 }
 
 // Defaults of the dependency checks.
@@ -105,9 +111,11 @@ func handleHealthz(w http.ResponseWriter, _ *http.Request) {
 	writeJSON(w, http.StatusOK, statusBody{Status: "ok"})
 }
 
-// readyz: 200 {"status":"ready"} while ready; 503 {"status":"not_ready"} once
-// SetNotReady was called (draining); 503 problem+json (dependency-unavailable,
-// naming the dependencies) while Postgres or Kafka is not reachable.
+// readyz: 200 {"status":"ready"} while ready, with "degraded":[names] when a
+// Signal says a loop is behind or stuck (still 200: see degraded.go); 503
+// {"status":"not_ready"} once SetNotReady was called (draining); 503
+// problem+json (dependency-unavailable, naming the dependencies) while
+// Postgres or Kafka is not reachable.
 func readyz(g *Readiness) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !g.Ready() {
@@ -118,6 +126,6 @@ func readyz(g *Readiness) http.HandlerFunc {
 			writeProblem(w, r, dependencyUnavailable, "not ready: "+strings.Join(failing, ", "))
 			return
 		}
-		writeJSON(w, http.StatusOK, statusBody{Status: "ready"})
+		writeJSON(w, http.StatusOK, statusBody{Status: "ready", Degraded: g.Degraded()})
 	}
 }
