@@ -97,3 +97,5 @@ instant; Reconcile keeping a higher reason instead of handing over; a ListingSup
 redeclare refusing a retired child; RetirePackLevel forgetting retired history; supersession leaving RetiredAt zero;
 ApplyInventoryFeed superseding an equal asOf; InventoryFeedApplied published before the listing events; the
 Idempotency-Key fingerprint ignoring the body; a replay without `Idempotency-Replayed`.
+
+- cloudevents.Decode tolerates member order and numbers beyond float64 inside `data` (harness-template decision 0003): the SDK failed the envelope, dropped the members after `data` or cut `data` short, so a valid event was rejected as not-a-CloudEvent. `cloudevents_order_test.go` pins it.
