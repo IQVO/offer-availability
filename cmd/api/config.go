@@ -27,6 +27,7 @@ const (
 	envMaxAttempts       = "OUTBOX_MAX_ATTEMPTS"
 	envFeedChunkSize     = "FEED_APPLY_CHUNK_SIZE"
 	envShutdownDrainWait = "SHUTDOWN_DRAIN_DELAY"
+	envConsumerStale     = "CONSUMER_STALE_AFTER"
 	envLogLevel          = "LOG_LEVEL"
 )
 
@@ -35,6 +36,7 @@ const (
 	defaultHTTPAddr        = ":8080"
 	defaultRetentionEvery  = time.Hour
 	defaultShutdownDrain   = 5 * time.Second
+	defaultConsumerStale   = 2 * time.Minute
 	shutdownTimeout        = 10 * time.Second
 	workerDrainTimeout     = 10 * time.Second
 	defaultReadHeaderLimit = 5 * time.Second
@@ -72,6 +74,7 @@ type config struct {
 	maxAttempts   int
 	feedChunkSize int
 	drainDelay    time.Duration
+	staleAfter    time.Duration
 	logLevel      string
 }
 
@@ -113,6 +116,7 @@ func loadConfig(getenv func(string) string, logger *slog.Logger) (config, error)
 		maxAttempts:   outboxMaxAttempts(getenv(envMaxAttempts), logger),
 		feedChunkSize: feedApplyChunkSize(getenv(envFeedChunkSize), logger),
 		drainDelay:    shutdownDrainDelay(getenv(envShutdownDrainWait), logger),
+		staleAfter:    consumerStaleAfter(getenv(envConsumerStale), logger),
 		logLevel:      getenv(envLogLevel),
 	}, nil
 }
@@ -216,6 +220,22 @@ func shutdownDrainDelay(raw string, logger *slog.Logger) time.Duration {
 	if err != nil || d < 0 {
 		logger.Warn(fmt.Sprintf("ignoring invalid %s", envShutdownDrainWait), "value", raw, "default", defaultShutdownDrain.String())
 		return defaultShutdownDrain
+	}
+	return d
+}
+
+// consumerStaleAfter reads CONSUMER_STALE_AFTER (a Go duration): how far behind
+// or how long stuck a Kafka consumer may be before /readyz reports it as
+// degraded (ADR 0017; /readyz stays 200). Unset, malformed or non-positive =
+// 2m, with a warning, so a typo never silently switches the signal off.
+func consumerStaleAfter(raw string, logger *slog.Logger) time.Duration {
+	if raw == "" {
+		return defaultConsumerStale
+	}
+	d, err := time.ParseDuration(raw)
+	if err != nil || d <= 0 {
+		logger.Warn("invalid "+envConsumerStale+"; using the default", "value", raw, "default", defaultConsumerStale.String())
+		return defaultConsumerStale
 	}
 	return d
 }

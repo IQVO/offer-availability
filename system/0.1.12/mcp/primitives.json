@@ -1,0 +1,514 @@
+{
+  "apiVersion": "warehouse/mcp-primitives/v1",
+  "server": "com.retailnetwork.commerce/offer-availability",
+  "tools": [
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Browse the catalogue of sellable items, one keyset page at a time (catalogItemId ascending): each item's title, dimensions in mm (lengthMm, widthMm, heightMm), weightG, its hazmat and fragile flags and its state (ACTIVE, or DISCONTINUED once it was discontinued). Pass the returned nextCursor as after to get the next page; it is absent on the last page. Read-only; a bad limit fails with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "description": "page size, 1..500; optional, omitted or 0 means the default page size (100)"
+          },
+          "after": {
+            "type": "string",
+            "description": "the previous page's nextCursor; optional, omitted means the first page"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "browse_catalog",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "catalogItemId": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "lengthMm": {
+                  "type": "integer"
+                },
+                "widthMm": {
+                  "type": "integer"
+                },
+                "heightMm": {
+                  "type": "integer"
+                },
+                "weightG": {
+                  "type": "integer"
+                },
+                "hazmat": {
+                  "type": "boolean"
+                },
+                "fragile": {
+                  "type": "boolean"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "identifiers": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "gtin": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "packaging": {
+                  "type": [
+                    "null",
+                    "array"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "level": {
+                        "type": "string"
+                      },
+                      "gtin": {
+                        "type": "string"
+                      },
+                      "childGtin": {
+                        "type": "string"
+                      },
+                      "unitsPerPack": {
+                        "type": "integer"
+                      },
+                      "dimsMm": {
+                        "type": [
+                          "null",
+                          "object"
+                        ],
+                        "properties": {
+                          "lengthMm": {
+                            "type": "integer"
+                          },
+                          "widthMm": {
+                            "type": "integer"
+                          },
+                          "heightMm": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "lengthMm",
+                          "widthMm",
+                          "heightMm"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "grossWeightG": {
+                        "type": "integer"
+                      },
+                      "active": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "level",
+                      "gtin",
+                      "unitsPerPack",
+                      "active"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "catalogItemId",
+                "title",
+                "lengthMm",
+                "widthMm",
+                "heightMm",
+                "weightG",
+                "hazmat",
+                "fragile",
+                "state"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one catalogue item by id: title, dimensions in mm (lengthMm, widthMm, heightMm), weightG, the hazmat and fragile flags, its state (ACTIVE, or DISCONTINUED), the GS1 identifiers it carries (identifiers.gtin) when it has any, and its packaging hierarchy (packaging: one entry per declared pack level with level, gtin, childGtin, unitsPerPack in eaches, optional dimsMm and grossWeightG, and whether the level is active). Read-only; an unknown id fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string",
+            "description": "the catalogue item to read, e.g. item-1"
+          }
+        },
+        "required": [
+          "catalogItemId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_catalog_item",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "lengthMm": {
+            "type": "integer"
+          },
+          "widthMm": {
+            "type": "integer"
+          },
+          "heightMm": {
+            "type": "integer"
+          },
+          "weightG": {
+            "type": "integer"
+          },
+          "hazmat": {
+            "type": "boolean"
+          },
+          "fragile": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          },
+          "identifiers": {
+            "type": [
+              "null",
+              "object"
+            ],
+            "properties": {
+              "gtin": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          },
+          "packaging": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "level": {
+                  "type": "string"
+                },
+                "gtin": {
+                  "type": "string"
+                },
+                "childGtin": {
+                  "type": "string"
+                },
+                "unitsPerPack": {
+                  "type": "integer"
+                },
+                "dimsMm": {
+                  "type": [
+                    "null",
+                    "object"
+                  ],
+                  "properties": {
+                    "lengthMm": {
+                      "type": "integer"
+                    },
+                    "widthMm": {
+                      "type": "integer"
+                    },
+                    "heightMm": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "lengthMm",
+                    "widthMm",
+                    "heightMm"
+                  ],
+                  "additionalProperties": false
+                },
+                "grossWeightG": {
+                  "type": "integer"
+                },
+                "active": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "level",
+                "gtin",
+                "unitsPerPack",
+                "active"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "title",
+          "lengthMm",
+          "widthMm",
+          "heightMm",
+          "weightG",
+          "hazmat",
+          "fragile",
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Read one vendor inventory feed and its outcome by id: the node it was sent for (nodeId), whether it was a fullUpdate, its asOf, and its state APPLIED, SUPERSEDED or FAILED with the counters (lineCount, appliedCount, staleCount, zeroedCount), appliedAt, and the failureCode (listing-not-on-node or negative-availability) when it FAILED. Read-only; an unknown id fails with not-found.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "feedId": {
+            "type": "string",
+            "description": "the inventory feed to read, e.g. feed-7"
+          }
+        },
+        "required": [
+          "feedId"
+        ],
+        "additionalProperties": false
+      },
+      "name": "get_inventory_feed",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "feedId": {
+            "type": "string"
+          },
+          "nodeId": {
+            "type": "string"
+          },
+          "fullUpdate": {
+            "type": "boolean"
+          },
+          "asOf": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "lineCount": {
+            "type": "integer"
+          },
+          "appliedCount": {
+            "type": "integer"
+          },
+          "staleCount": {
+            "type": "integer"
+          },
+          "zeroedCount": {
+            "type": "integer"
+          },
+          "receivedAt": {
+            "type": "string"
+          },
+          "appliedAt": {
+            "type": "string"
+          },
+          "failureCode": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "feedId",
+          "nodeId",
+          "fullUpdate",
+          "asOf",
+          "state",
+          "lineCount",
+          "appliedCount",
+          "staleCount",
+          "zeroedCount",
+          "receivedAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "_meta": {
+        "com.warehouse/authority": "L1"
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List which nodes sell what, one keyset page at a time (listingId ascending), optionally narrowed to one node (nodeId) and/or one catalogue item (catalogItemId). Each listing says whether it is LIVE or SUPPRESSED (with the highest reason: DISCONTINUED, NODE_NOT_SELLABLE or OWNER_SUSPENDED), its ownerRef when the listing is owned by a seller, and the availability a vendor's feed last gave it (availableQty, the vendor's basis, asOf and the feedId). Pass the returned nextCursor as after to get the next page. Read-only; a bad limit fails with validation-failed.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodeId": {
+            "type": "string",
+            "description": "keep only the listings of this node; optional, omitted means every node"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "description": "keep only the listings of this catalogue item; optional, omitted means every item"
+          },
+          "limit": {
+            "type": "integer",
+            "description": "page size, 1..500; optional, omitted or 0 means the default page size (100)"
+          },
+          "after": {
+            "type": "string",
+            "description": "the previous page's nextCursor; optional, omitted means the first page"
+          }
+        },
+        "additionalProperties": false
+      },
+      "name": "list_listings",
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "listings": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "listingId": {
+                  "type": "string"
+                },
+                "catalogItemId": {
+                  "type": "string"
+                },
+                "nodeId": {
+                  "type": "string"
+                },
+                "ownerRef": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "suppressionReason": {
+                  "type": "string"
+                },
+                "availability": {
+                  "type": "object",
+                  "properties": {
+                    "availableQty": {
+                      "type": "integer"
+                    },
+                    "basis": {
+                      "type": "string"
+                    },
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "feedId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "availableQty",
+                    "basis"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "listingId",
+                "catalogItemId",
+                "nodeId",
+                "state",
+                "availability"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "nextCursor": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "listings"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [
+    {
+      "description": "One catalogue item of the retail network by id: title, dimensions in mm, weightG, hazmat and fragile flags, state (ACTIVE or DISCONTINUED), its GS1 identifier and its packaging hierarchy — the same read model as get_catalog_item.",
+      "mimeType": "application/json",
+      "name": "catalogue item",
+      "uriTemplate": "warehouse://offer-availability/catalog/{catalogItemId}"
+    }
+  ],
+  "prompts": [
+    {
+      "arguments": [
+        {
+          "name": "catalogItemId",
+          "description": "The catalogue item to investigate, e.g. item-1; when omitted the SOP starts from browse_catalog."
+        },
+        {
+          "name": "nodeId",
+          "description": "Narrow the listing walk to this node, e.g. node-a; optional."
+        }
+      ],
+      "description": "Standard operating procedure for investigating where an item is sold, why a listing is suppressed and what a vendor's feed last changed — using only this context's read-only tools.",
+      "name": "investigate_availability"
+    }
+  ]
+}

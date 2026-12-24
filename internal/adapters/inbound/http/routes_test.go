@@ -213,6 +213,25 @@ func TestHealthAndReadiness(t *testing.T) {
 	}
 	if res := r.do(http.MethodGet, "/readyz", ""); res.code != http.StatusOK || res.json()["status"] != "ready" {
 		t.Fatalf("readyz: %d %s", res.code, res.body)
+	} else if _, has := res.json()["degraded"]; has {
+		t.Fatalf("a healthy readyz carries no degraded key: %s", res.body)
+	}
+}
+
+// A stale consumer signal is reported in the body of /readyz, through the real
+// router, and the answer stays 200.
+func TestReadinessReportsADegradedConsumerThroughTheRouter(t *testing.T) {
+	r := newRig(t)
+	r.server.Readiness = NewReadiness(0, 0).WithSignals(Signal{Name: "node-topology-consumer", Check: func() (bool, string) { return true, "behind by 5m0s" }})
+	h, err := NewRouter(r.server)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r.handler = h
+	res := r.do(http.MethodGet, "/readyz", "")
+	got, _ := res.json()["degraded"].([]any)
+	if res.code != http.StatusOK || res.json()["status"] != "ready" || len(got) != 1 || got[0] != "node-topology-consumer" {
+		t.Fatalf("readyz: %d %s", res.code, res.body)
 	}
 }
 

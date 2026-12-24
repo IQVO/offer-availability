@@ -70,6 +70,10 @@ func boot(t *testing.T) *service {
 		`{"shipmentId":"shp-0","sellerId":"seller-0","nodeId":"node-0","shippedAt":"2026-10-23T08:00:00Z"}`))
 	kafkatest.Produce(t, inboundkafka.CustomerReturnsTopic, returnEvent("evt-cr-seed", "returnauthorization.ReturnAuthorized",
 		`{"authorizationId":"ret-0"}`))
+	// The node topic too (a type this service does not consume, skipped silently): on a broker
+	// that already served another test the first join can otherwise win the race against the
+	// auto-creation of the topic and be assigned no partition.
+	kafkatest.Produce(t, inboundkafka.NodeTopic, nodeEvent("evt-node-seed", "LaneOpened", "node-0", "", "2026-10-23T08:00:00Z"))
 	t.Setenv("HTTP_ADDR", addr)
 	t.Setenv("SHUTDOWN_DRAIN_DELAY", "0")
 	t.Setenv("OUTBOX_RELAY_INTERVAL", "100ms")

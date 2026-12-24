@@ -71,7 +71,7 @@ func TestLoadConfigDefaults(t *testing.T) {
 	}
 	want := config{
 		databaseURL: "postgres://u:p@h/db", migrationsURL: "postgres://u:p@h/db", brokers: "a:9092", nodeGroup: "offer-availability",
-		sellerGroup: "offer-availability-seller", returnsGroup: "offer-availability-returns", addr: ":8080", relayInterval: time.Second, maxAttempts: 20, feedChunkSize: 500, drainDelay: 5 * time.Second, retention: time.Hour,
+		sellerGroup: "offer-availability-seller", returnsGroup: "offer-availability-returns", addr: ":8080", relayInterval: time.Second, maxAttempts: 20, feedChunkSize: 500, drainDelay: 5 * time.Second, staleAfter: 2 * time.Minute, retention: time.Hour,
 	}
 	if cfg != want {
 		t.Fatalf("defaults = %+v, want %+v", cfg, want)
@@ -86,7 +86,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 	cfg, err := loadConfig(env(with(map[string]string{
 		"KAFKA_BROKERS": " a:1 , ,b:2 ", "HTTP_ADDR": ":9000", "OUTBOX_RELAY_INTERVAL": "250ms", "OUTBOX_MAX_ATTEMPTS": "0",
 		"FEED_APPLY_CHUNK_SIZE": "250",
-		"SHUTDOWN_DRAIN_DELAY":  "0", "RETENTION_INTERVAL": "5m", "MIGRATIONS_DATABASE_URL": "postgres://direct/db", "NODE_TOPOLOGY_CONSUMER_GROUP": " grp ",
+		"SHUTDOWN_DRAIN_DELAY":  "0", "CONSUMER_STALE_AFTER": "45s", "RETENTION_INTERVAL": "5m", "MIGRATIONS_DATABASE_URL": "postgres://direct/db", "NODE_TOPOLOGY_CONSUMER_GROUP": " grp ",
 		"SELLER_INBOUND_CONSUMER_GROUP": " sgrp ", "CUSTOMER_RETURNS_CONSUMER_GROUP": " rgrp ",
 	})), logger)
 	if err != nil {
@@ -94,7 +94,7 @@ func TestLoadConfigOverrides(t *testing.T) {
 	}
 	want := config{
 		databaseURL: "postgres://u:p@h/db", migrationsURL: "postgres://direct/db", brokers: "a:1,b:2", nodeGroup: "grp",
-		sellerGroup: "sgrp", returnsGroup: "rgrp", addr: ":9000", relayInterval: 250 * time.Millisecond, maxAttempts: 0, feedChunkSize: 250, drainDelay: 0, retention: 5 * time.Minute,
+		sellerGroup: "sgrp", returnsGroup: "rgrp", addr: ":9000", relayInterval: 250 * time.Millisecond, maxAttempts: 0, feedChunkSize: 250, drainDelay: 0, staleAfter: 45 * time.Second, retention: 5 * time.Minute,
 	}
 	if cfg != want {
 		t.Fatalf("overrides = %+v, want %+v", cfg, want)
@@ -107,15 +107,15 @@ func TestLoadConfigOverrides(t *testing.T) {
 func TestInvalidOptionalSettingsFallBackWithAWarning(t *testing.T) {
 	logger, logs := quietLogger()
 	cfg, err := loadConfig(env(with(map[string]string{
-		"OUTBOX_RELAY_INTERVAL": "soon", "OUTBOX_MAX_ATTEMPTS": "-3", "FEED_APPLY_CHUNK_SIZE": "-1", "SHUTDOWN_DRAIN_DELAY": "-1s", "RETENTION_INTERVAL": "0",
+		"OUTBOX_RELAY_INTERVAL": "soon", "OUTBOX_MAX_ATTEMPTS": "-3", "FEED_APPLY_CHUNK_SIZE": "-1", "SHUTDOWN_DRAIN_DELAY": "-1s", "RETENTION_INTERVAL": "0", "CONSUMER_STALE_AFTER": "-5m",
 	})), logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.relayInterval != time.Second || cfg.maxAttempts != 20 || cfg.feedChunkSize != 500 || cfg.drainDelay != 5*time.Second || cfg.retention != time.Hour {
+	if cfg.relayInterval != time.Second || cfg.maxAttempts != 20 || cfg.feedChunkSize != 500 || cfg.drainDelay != 5*time.Second || cfg.retention != time.Hour || cfg.staleAfter != 2*time.Minute {
 		t.Fatalf("fallbacks = %+v", cfg)
 	}
-	if got := strings.Count(logs.String(), "level=WARN"); got != 5 {
+	if got := strings.Count(logs.String(), "level=WARN"); got != 6 {
 		t.Fatalf("%d warnings: %s", got, logs)
 	}
 	if parseRelayInterval("2", logger) != 2*time.Second || parseRelayInterval("0", logger) != time.Second {
@@ -126,6 +126,15 @@ func TestInvalidOptionalSettingsFallBackWithAWarning(t *testing.T) {
 	}
 	if feedApplyChunkSize("x", logger) != 500 || feedApplyChunkSize(" 250 ", logger) != 250 {
 		t.Fatal("feed chunk size")
+	}
+}
+
+func TestConsumerStaleAfterParsing(t *testing.T) {
+	logger, _ := quietLogger()
+	for raw, want := range map[string]time.Duration{"": 2 * time.Minute, "30s": 30 * time.Second, "0": 2 * time.Minute, "soon": 2 * time.Minute, "-1s": 2 * time.Minute} {
+		if got := consumerStaleAfter(raw, logger); got != want {
+			t.Errorf("consumerStaleAfter(%q) = %v, want %v", raw, got, want)
+		}
 	}
 }
 

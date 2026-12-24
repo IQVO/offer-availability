@@ -15,6 +15,8 @@ const maxBodyBytes = 64 << 10
 
 type statusBody struct {
 	Status string `json:"status"`
+	// Degraded names the signals that are stale; /readyz only, omitted when none.
+	Degraded []string `json:"degraded,omitempty"`
 }
 
 // problemDetail is the RFC 9457 application/problem+json body.
@@ -56,7 +58,7 @@ func decodeJSON(r *http.Request, dest any) error {
 		}
 		return fmt.Errorf("%w: %w", errMalformedRequest, err)
 	}
-	if dec.More() {
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return fmt.Errorf("%w: trailing data after the JSON body", errMalformedRequest)
 	}
 	return nil

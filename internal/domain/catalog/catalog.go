@@ -153,7 +153,7 @@ func RestorePackaged(s Snapshot, defs []PackLevelDef) (*Item, error) {
 		id: s.ID, state: s.State, version: s.Version, gtin: s.GTIN, packaging: append([]PackLevelDef(nil), defs...),
 		spec: Spec{
 			Title: s.Title, LengthMm: s.LengthMm, WidthMm: s.WidthMm, HeightMm: s.HeightMm, WeightG: s.WeightG,
-			Hazmat: s.Hazmat, Fragile: s.Fragile,
+			Hazmat: s.Hazmat, Fragile: s.Fragile, GTIN: s.GTIN,
 		},
 	}, nil
 }

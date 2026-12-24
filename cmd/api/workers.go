@@ -54,40 +54,43 @@ func startOutboxRelay(store outboxrelay.Store, cfg config, logger *slog.Logger) 
 // startNodeConsumer starts the node-topology consumer under the group id of
 // NODE_TOPOLOGY_CONSUMER_GROUP. The reader dials on its first fetch, inside its
 // own goroutine, never here.
-func startNodeConsumer(uc *usecases.ApplyNodeEvent, cfg config, logger *slog.Logger) (*worker, func()) {
+func startNodeConsumer(uc *usecases.ApplyNodeEvent, cfg config, logger *slog.Logger) (*worker, func(), *inboundkafka.Progress) {
 	consumer := inboundkafka.NewNodeConsumer(brokerList(cfg.brokers), cfg.nodeGroup, uc, logger)
 	logger.Info("node-topology consumer running", "topic", inboundkafka.NodeTopic, "group", cfg.nodeGroup)
-	return startWorker("node-topology-consumer", logger, consumer.Run, func() {
+	w, stop := startWorker("node-topology-consumer", logger, consumer.Run, func() {
 		if err := consumer.Close(); err != nil {
 			logger.Error("node-topology consumer close failed", "error", err)
 		}
 	})
+	return w, stop, consumer.Progress()
 }
 
 // startSellerConsumer starts the seller-inbound consumer (ADR 0013, ADR 0014)
 // under the group id of SELLER_INBOUND_CONSUMER_GROUP. The reader dials on its
 // first fetch, inside its own goroutine, never here.
-func startSellerConsumer(uc *usecases.ApplySellerEvent, received *usecases.ApplyReceivedStock, ignored inboundkafka.IgnoredEvents, cfg config, logger *slog.Logger) (*worker, func()) {
+func startSellerConsumer(uc *usecases.ApplySellerEvent, received *usecases.ApplyReceivedStock, ignored inboundkafka.IgnoredEvents, cfg config, logger *slog.Logger) (*worker, func(), *inboundkafka.Progress) {
 	consumer := inboundkafka.NewSellerConsumer(brokerList(cfg.brokers), cfg.sellerGroup, uc, received, ignored, logger)
 	logger.Info("seller-inbound consumer running", "topic", inboundkafka.SellerTopic, "group", cfg.sellerGroup)
-	return startWorker("seller-inbound-consumer", logger, consumer.Run, func() {
+	w, stop := startWorker("seller-inbound-consumer", logger, consumer.Run, func() {
 		if err := consumer.Close(); err != nil {
 			logger.Error("seller-inbound consumer close failed", "error", err)
 		}
 	})
+	return w, stop, consumer.Progress()
 }
 
 // startReturnsConsumer starts the customer-returns consumer (ADR 0015) under
 // the group id of CUSTOMER_RETURNS_CONSUMER_GROUP. The reader dials on its
 // first fetch, inside its own goroutine, never here.
-func startReturnsConsumer(returns *usecases.ApplyReturnCompletion, ignored inboundkafka.IgnoredEvents, cfg config, logger *slog.Logger) (*worker, func()) {
+func startReturnsConsumer(returns *usecases.ApplyReturnCompletion, ignored inboundkafka.IgnoredEvents, cfg config, logger *slog.Logger) (*worker, func(), *inboundkafka.Progress) {
 	consumer := inboundkafka.NewReturnsConsumer(brokerList(cfg.brokers), cfg.returnsGroup, returns, ignored, logger)
 	logger.Info("customer-returns consumer running", "topic", inboundkafka.CustomerReturnsTopic, "group", cfg.returnsGroup)
-	return startWorker("customer-returns-consumer", logger, consumer.Run, func() {
+	w, stop := startWorker("customer-returns-consumer", logger, consumer.Run, func() {
 		if err := consumer.Close(); err != nil {
 			logger.Error("customer-returns consumer close failed", "error", err)
 		}
 	})
+	return w, stop, consumer.Progress()
 }
 
 // startJanitor deletes the rows past their retention window every interval
@@ -112,7 +115,7 @@ func purge(ctx context.Context, r *postgres.Retention, logger *slog.Logger) {
 	n, err := r.Purge(ctx)
 	if err != nil {
 		if ctx.Err() == nil {
-			logger.Error("retention purge failed", "error", err)
+			logger.Error("retention purge failed", "error", sanitizeErr(err))
 		}
 		return
 	}

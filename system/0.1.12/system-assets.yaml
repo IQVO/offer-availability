@@ -1,0 +1,51 @@
+# offer-availability 0.1.12 (v0.1.12, 4fb4648) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/system-assets/v1
+application: application.yaml
+release:
+  version: 0.1.12
+  tag: v0.1.12
+  commit: 4fb46484c3d51545f7f798494e2d226ed90905fc
+  chart: oci://ghcr.io/iqvo/offer-availability:0.1.12
+  images:
+  - ghcr.io/iqvo/warehouse-infra/offer-availability:4fb4648-arm64
+  drift:
+  - MCP initialize serverInfo offer-availability-mcp@'1.0.0' != release 0.1.12 (MC-5)
+  - served A2A Agent Card version '4fb4648-arm64' != release 0.1.12 (SERVICE_VERSION is rendered from
+    the image tag)
+  - cluster runs chart 'offer-availability-0.1.0', not the released chart offer-availability-0.1.12
+assets:
+- id: offer-availability/openapi
+  kind: openapi
+  path: openapi/openapi.yaml
+  spec:
+    name: openapi
+    version: 3.0.3
+  version: 0.1.0
+  exposure: kong
+- id: offer-availability/asyncapi
+  kind: asyncapi
+  path: asyncapi/asyncapi.yaml
+  spec:
+    name: asyncapi
+    version: 3.0.0
+  version: 1.0.0
+  exposure: kafka
+- id: offer-availability/mcp
+  kind: mcp
+  documents:
+    serverCard: mcp/server-card.json
+    primitives: mcp/primitives.json
+  spec:
+    name: mcp
+    version: '2026-07-28'
+    serverCard: sep-2127
+  version: 0.1.12
+  exposure: agent-router
+- id: offer-availability/a2a
+  kind: a2a
+  path: a2a/agent-card.json
+  spec:
+    name: a2a
+    version: 1.0.0
+  version: 0.1.12
+  exposure: agent-router

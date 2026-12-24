@@ -1,0 +1,35 @@
+# offer-availability 0.1.12 (v0.1.12, 4fb4648) - System Assets & Interaction Standard v0.4
+apiVersion: warehouse/application/v1
+application:
+  id: offer-availability
+  name: Offer Availability
+  kind: bounded-context
+  version: 0.1.12
+  description: Offer & Availability - CatalogItem, Listing and InventoryFeed; publishes their events and
+    keeps a local node status view from node-topology
+  repository: https://github.com/IQVO/offer-availability
+  owners:
+  - claudioed
+  lifecycle: production
+subdomain:
+  id: retail-network
+  name: Retail Network
+  summary: 'The retail fulfillment network: a separate organization owning the customer, the catalogue,
+    the delivery promise, order sourcing and the parcel network.'
+boundedContext:
+  id: offer-availability
+  name: Offer Availability
+  classification: Supporting
+  tier: Retail Network, commerce tier
+  purpose: 'Knows what the network can sell and from which node: the catalogue item, one listing per (catalogue
+    item, node), and the quantity each node currently claims it can ship, with the basis the vendor gave
+    for that number (physical stock or throughput-constrained).'
+  publishes:
+  - retailnetwork.offer-availability.events
+tags:
+- catalog-item
+- listing
+- inventory-feed
+- catalog
+assets: system-assets.yaml
+interactions: interactions.yaml
