@@ -26,7 +26,7 @@ imports nothing from the rest of the module, and only `cmd/` wires the layers to
 | Inbound adapter | `internal/adapters/inbound/kafka` | The node-topology consumer: CloudEvents decode, dispatch on the full `type`, retry with backoff, dead-letter topic, consumer span |
 | Inbound adapter | `internal/adapters/inbound/mcp` | Read-only MCP server (four tools) over the read use cases |
 | Inbound adapter | `internal/adapters/inbound/a2a` | Read-only A2A agent (two skills, Agent Card) over the read use cases |
-| Inbound adapter | `internal/adapters/inbound/requestlog` | The one-line `http request` access log shared by the three routers |
+| Inbound adapter | `internal/adapters/httpobs` | The one-line `http request` access log shared by the three routers |
 | Outbound adapter | `internal/adapters/outbound/postgres` | pgxpool repositories, `pgtx` unit of work, outbox repository (with trace-context headers), retention janitor, embedded migrations |
 | Outbound adapter | `internal/adapters/outbound/outbox` | The relay loop that drains the outbox to a sink |
 | Outbound adapter | `internal/adapters/outbound/kafka` | `Encoder` (domain events to CloudEvents messages), the writer (acks=all, hash balancer, `AllowAutoTopicCreation`), `RelaySink`, `BrokerCheck` (the Kafka half of `/readyz`) |

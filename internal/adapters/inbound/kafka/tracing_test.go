@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 	"testing"
 
@@ -14,6 +15,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/claudioed/offer-availability/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
 )
 
@@ -108,3 +110,54 @@ func TestHeaderCarrierReadsHeaders(t *testing.T) {
 		t.Fatalf("Keys = %v", keys)
 	}
 }
+
+// A payload that cannot be decoded is described, never quoted.
+func TestDecodeFailureNeverQuotesThePayload(t *testing.T) {
+	const secret = "jane.doe@example.com"
+	for name, data := range map[string]string{
+		"bad time":   `{"nodeId":"n","activatedAt":"` + secret + `"}`,
+		"wrong type": `{"nodeId":{"x":"` + secret + `"}}`,
+	} {
+		e, err := cloudevents.Decode(envelope(typeNodeActivated, data))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		_, _, err = nodeEventFrom(e)
+		if !errors.Is(err, errBadPayload) || strings.Contains(err.Error(), secret) {
+			t.Errorf("%s: error = %v, want errBadPayload without the payload", name, err)
+		}
+	}
+}
+
+// The dead-letter publish continues the failed consume span's trace.
+func TestDeadLetterPublishStaysOnTheConsumerTrace(t *testing.T) {
+	_, spans := tracedRun(t, []kafkago.Header{{Key: "traceparent", Value: []byte(publisherTraceparent)}}, nil)
+	failed := &spanError{err: errPoison, span: spans[0].SpanContext()}
+	recorder := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(recorder)))
+	w := &capturingDLQ{}
+	msg := kafkago.Message{Topic: NodeTopic, Headers: []kafkago.Header{{Key: "traceparent", Value: []byte(publisherTraceparent)}}}
+	// The source message carries its publisher's context, which the DLQ span continues.
+	if err := publishDeadLetter(withSpanOf(context.Background(), failed), w, NodeTopic+DLQSuffix, msg, errPoison); err != nil {
+		t.Fatal(err)
+	}
+	ended := recorder.Ended()
+	if len(ended) != 1 || ended[0].SpanKind() != trace.SpanKindProducer {
+		t.Fatalf("spans = %v, want one producer span", ended)
+	}
+	sent := headerCarrier{headers: w.msgs[0].Headers}.Get("traceparent")
+	if !strings.Contains(sent, ended[0].SpanContext().SpanID().String()) {
+		t.Errorf("traceparent = %q, want the producer span's", sent)
+	}
+	if got := ended[0].SpanContext().TraceID(); got != spans[0].SpanContext().TraceID() {
+		t.Errorf("trace id = %s, want the source trace", got)
+	}
+}
+
+type capturingDLQ struct{ msgs []kafkago.Message }
+
+func (c *capturingDLQ) WriteMessages(_ context.Context, msgs ...kafkago.Message) error {
+	c.msgs = append(c.msgs, msgs...)
+	return nil
+}
+func (c *capturingDLQ) Close() error { return nil }
