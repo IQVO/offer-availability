@@ -52,14 +52,20 @@ logs ([Runbook](/docs/operations/runbook)).
 | Span | Kind | Created by | Attributes |
 | --- | --- | --- | --- |
 | Server span named after the chi route pattern (one name per route, never per id) | server | `otelchi.Middleware` in `cmd/api`, `cmd/mcp`, `cmd/a2a` | HTTP semantic conventions |
+| `<topic> publish` | producer | the outbox relay sink, one per message, and every dead-letter publish (`internal/adapters/kafka/producespan`) | `messaging.*`; errors recorded |
+| `mcp.tool <tool>` | internal | `tools/call` middleware (`internal/adapters/inbound/mcp/tracing.go`); unadvertised names report as `unknown` | `mcp.tool`; status Error, no error text |
+| SQL statement spans | client | `otelpgx` on every pgxpool, only under a parent span, never with argument values; pool statistics are exported as metrics | db semantic conventions |
 | `<topic> process` (`retailnetwork.node-topology.events process`) | consumer | node-topology consumer, one per handling attempt (`internal/adapters/inbound/kafka/tracing.go`) | `messaging.system=kafka`, `messaging.destination.name`, `messaging.operation.name=process`; errors recorded on the span |
-| `a2a.skill <skill>` | internal | A2A skill dispatcher (`internal/adapters/inbound/a2a/skills.go`) | `a2a.skill`; status Error with the problem detail when the skill answers a problem |
+| `a2a.skill <skill>` | internal | A2A skill dispatcher (`internal/adapters/inbound/a2a/skills.go`) | `a2a.skill`; unadvertised ids report as `unknown`; status Error with the problem title |
 
 Trace context crosses Kafka in both directions. When a request or a consumer span raises events, the active span context
 is stamped as `traceparent`/`tracestate` into the outbox row's headers in the same transaction
 (`internal/adapters/outbound/postgres/outbox_trace.go`) and the relay publishes them as Kafka headers; the consumer
 extracts `traceparent` from the headers of a node-topology message, so an event published by node-topology with
-those headers parents `<topic> process`. The relay itself creates no span.
+those headers parents `<topic> process`. The relay and dead-letter publishes start `<topic> publish` under the stored (or
+consumer) context and send that span's `traceparent`. `/healthz` and `/readyz` produce no span, HTTP metric or log line.
+The service makes no outbound HTTP calls, so there are no HTTP client spans. A message that cannot be decoded is
+described without quoting it (in logs, spans and the `x-dlq-error` header).
 
 ## Logs
 

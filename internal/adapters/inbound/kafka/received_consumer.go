@@ -38,7 +38,7 @@ type receivedLine struct {
 func receivedEventFrom(e ce.Event) (usecases.ReceivedStockEvent, error) {
 	var d receivedData
 	if err := e.DataAs(&d); err != nil {
-		return usecases.ReceivedStockEvent{}, fmt.Errorf("%w: %w", errBadPayload, err)
+		return usecases.ReceivedStockEvent{}, fmt.Errorf("%w: %s", errBadPayload, decodeFault(err))
 	}
 	if d.SellerID == "" || d.NodeID == "" {
 		return usecases.ReceivedStockEvent{}, fmt.Errorf("%w: sellerId and nodeId are required", errBadPayload)

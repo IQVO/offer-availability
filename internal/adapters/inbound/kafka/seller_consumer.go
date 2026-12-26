@@ -9,6 +9,8 @@ import (
 
 	ce "github.com/cloudevents/sdk-go/v2/event"
 	kafkago "github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/claudioed/offer-availability/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
@@ -135,7 +137,8 @@ func (c *SellerConsumer) HandleMessage(ctx context.Context, value []byte) error 
 	logger := defaultLogger(c.Logger)
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "topic", SellerTopic, "error", sanitizeErr(err))
+		trace.SpanFromContext(ctx).SetStatus(codes.Error, "not a CloudEvent")
+		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "topic", SellerTopic, "error", decodeFault(err))
 		return nil
 	}
 	if e.Type() == typeInboundShipmentReceived && c.Received != nil {
@@ -176,7 +179,7 @@ func sellerEventFrom(e ce.Event) (usecases.SellerEvent, bool, error) {
 	}
 	var d sellerData
 	if err := e.DataAs(&d); err != nil {
-		return usecases.SellerEvent{}, true, fmt.Errorf("%w: %w", errBadPayload, err)
+		return usecases.SellerEvent{}, true, fmt.Errorf("%w: %s", errBadPayload, decodeFault(err))
 	}
 	at := d.ReinstatedAt
 	if status == sellerstatus.StatusSuspended {

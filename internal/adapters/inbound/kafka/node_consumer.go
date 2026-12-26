@@ -9,6 +9,8 @@ import (
 
 	ce "github.com/cloudevents/sdk-go/v2/event"
 	kafkago "github.com/segmentio/kafka-go"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/claudioed/offer-availability/internal/adapters/kafka/cloudevents"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
@@ -127,7 +129,8 @@ func (c *NodeConsumer) HandleMessage(ctx context.Context, value []byte) error {
 	logger := defaultLogger(c.Logger)
 	e, err := cloudevents.Decode(value)
 	if err != nil {
-		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "topic", NodeTopic, "error", sanitizeErr(err))
+		trace.SpanFromContext(ctx).SetStatus(codes.Error, "not a CloudEvent")
+		logger.WarnContext(ctx, "skipping a message that is not a valid CloudEvent", "topic", NodeTopic, "error", decodeFault(err))
 		return nil
 	}
 	ev, handled, err := nodeEventFrom(e)
@@ -163,7 +166,7 @@ func nodeEventFrom(e ce.Event) (usecases.NodeEvent, bool, error) {
 	}
 	var d nodeData
 	if err := e.DataAs(&d); err != nil {
-		return usecases.NodeEvent{}, true, fmt.Errorf("%w: %w", errBadPayload, err)
+		return usecases.NodeEvent{}, true, fmt.Errorf("%w: %s", errBadPayload, decodeFault(err))
 	}
 	at := e.Time()
 	switch e.Type() {

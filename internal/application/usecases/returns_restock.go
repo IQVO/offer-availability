@@ -121,10 +121,10 @@ func (ev ReturnCompletionEvent) validate() error {
 		return shared.Invalid("a return completion needs its CloudEvents id and type")
 	}
 	if !shared.ValidID(ev.AuthorizationID) {
-		return shared.Invalid("authorizationId %q must be a valid id", ev.AuthorizationID)
+		return shared.Invalid("authorizationId must be a valid id")
 	}
 	if !ev.NodeID.Valid() {
-		return shared.Invalid("nodeId %q must be a valid id", ev.NodeID)
+		return shared.Invalid("nodeId must be a valid id")
 	}
 	if ev.ReceivedAt.IsZero() {
 		return shared.Invalid("a return completion needs its instant")
