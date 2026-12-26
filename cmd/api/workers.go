@@ -10,6 +10,7 @@ import (
 	outboundkafka "github.com/claudioed/offer-availability/internal/adapters/outbound/kafka"
 	outboxrelay "github.com/claudioed/offer-availability/internal/adapters/outbound/outbox"
 	"github.com/claudioed/offer-availability/internal/adapters/outbound/postgres"
+	"github.com/claudioed/offer-availability/internal/application/errdesc"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
 )
 
@@ -28,7 +29,7 @@ func startWorker(name string, logger *slog.Logger, fn func(ctx context.Context) 
 		defer close(w.done)
 		defer cleanup()
 		if err := fn(ctx); !errors.Is(err, context.Canceled) {
-			logger.Error(name+" stopped", "error", err)
+			logger.Error(name+" stopped", "error", errdesc.Safe(err))
 		}
 	}()
 	return w, stop

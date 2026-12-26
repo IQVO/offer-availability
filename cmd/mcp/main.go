@@ -41,6 +41,7 @@ import (
 	inboundmcp "github.com/claudioed/offer-availability/internal/adapters/inbound/mcp"
 	"github.com/claudioed/offer-availability/internal/adapters/outbound/postgres"
 	"github.com/claudioed/offer-availability/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/offer-availability/internal/application/errdesc"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
 	"github.com/claudioed/offer-availability/internal/bootretry"
 )
@@ -54,7 +55,7 @@ var errNoDatabase = errors.New("DATABASE_URL is required: this context runs on r
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("mcp server exited with error", "error", err)
+		slog.Error("mcp server exited with error", "error", errdesc.Safe(err))
 		os.Exit(1)
 	}
 }
