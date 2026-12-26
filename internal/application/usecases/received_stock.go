@@ -117,7 +117,7 @@ func (ev ReceivedStockEvent) validate() error {
 		return shared.Invalid("a received-stock event needs its CloudEvents id and type")
 	}
 	if ev.SellerID == "" || !ev.SellerID.Valid() || !ev.NodeID.Valid() {
-		return shared.Invalid("sellerId %q and nodeId %q must be valid ids", ev.SellerID, ev.NodeID)
+		return shared.Invalid("sellerId and nodeId must be valid ids")
 	}
 	return nil
 }

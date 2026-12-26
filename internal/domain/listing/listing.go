@@ -200,7 +200,7 @@ func CreateOwned(id ID, item ItemID, node NodeID, owner OwnerRef, s Sellability,
 		return nil, nil, shared.Invalid("listingId, catalogItemId and nodeId must be valid ids")
 	}
 	if !owner.Valid() {
-		return nil, nil, shared.Invalid("ownerRef %q is not a valid id", owner)
+		return nil, nil, shared.Invalid("ownerRef is not a valid id")
 	}
 	at := shared.UTC(now)
 	l := &Listing{id: id, item: item, node: node, owner: owner, state: StateLive, avail: Availability{Basis: BasisUnknown}, version: 1}

@@ -70,7 +70,7 @@ type Snapshot struct {
 // (version 1).
 func New(id ID, status Status, asOf time.Time) (*View, error) {
 	if !id.Valid() {
-		return nil, shared.Invalid("sellerId %q is not a valid id", id)
+		return nil, shared.Invalid("sellerId is not a valid id")
 	}
 	if !status.Valid() || asOf.IsZero() {
 		return nil, shared.Invalid("a seller observation needs status ACTIVE or SUSPENDED and an instant")
