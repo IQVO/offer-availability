@@ -16,6 +16,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 
+	"github.com/claudioed/offer-availability/internal/application/errdesc"
 	"github.com/claudioed/offer-availability/internal/application/ports"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
 	"github.com/claudioed/offer-availability/internal/application/views"
@@ -232,7 +233,7 @@ func problemFromUseCase(ctx context.Context, err error) *problem {
 	case errors.Is(err, shared.ErrValidation):
 		return &problem{Type: "validation-failed", Title: "Validation failed", Detail: err.Error(), Status: 422}
 	default:
-		slog.ErrorContext(ctx, "a2a skill failed with an unexpected error", "error", logReplacer.Replace(err.Error()))
+		slog.ErrorContext(ctx, "a2a skill failed with an unexpected error", "error", logReplacer.Replace(errdesc.Safe(err)))
 		return &problem{Type: "internal-error", Title: "Internal server error", Detail: "the skill failed; see server logs (trace id in the response metadata)", Status: 500}
 	}
 }

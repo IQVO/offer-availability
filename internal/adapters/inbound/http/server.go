@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/claudioed/offer-availability/internal/adapters/httpobs"
+	"github.com/claudioed/offer-availability/internal/application/errdesc"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
 	"github.com/claudioed/offer-availability/internal/application/views"
 	"github.com/claudioed/offer-availability/internal/domain/catalog"
@@ -124,6 +125,15 @@ func (s *Server) keyed(r chi.Router, pattern string, h http.HandlerFunc) {
 	r.With(s.Idempotency(http.MethodPost+" "+pattern)).MethodFunc(http.MethodPost, pattern, h)
 }
 
+// describePanic keeps a panic's error context without its values; any other
+// panic value may quote anything, so only its type is kept.
+func describePanic(p any) string {
+	if err, ok := p.(error); ok {
+		return errdesc.Safe(err)
+	}
+	return fmt.Sprintf("panic of type %T", p)
+}
+
 // recoverer turns a panic into a 500 problem and logs it.
 func recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -132,7 +142,7 @@ func recoverer(next http.Handler) http.Handler {
 				if p == http.ErrAbortHandler { //nolint:errorlint // the sentinel is compared by identity on purpose
 					panic(p)
 				}
-				slog.ErrorContext(r.Context(), "panic in handler", "panic", logReplacer.Replace(fmt.Sprint(p)), "method", sanitizeLog(r.Method), "path", sanitizeLog(r.URL.Path))
+				slog.ErrorContext(r.Context(), "panic in handler", "panic", logReplacer.Replace(describePanic(p)), "method", sanitizeLog(r.Method), "path", sanitizeLog(r.URL.Path))
 				writeProblem(w, r, internalProblem, "an unexpected error occurred")
 			}
 		}()

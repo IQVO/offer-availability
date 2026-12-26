@@ -46,6 +46,7 @@ import (
 	inbounda2a "github.com/claudioed/offer-availability/internal/adapters/inbound/a2a"
 	"github.com/claudioed/offer-availability/internal/adapters/outbound/postgres"
 	"github.com/claudioed/offer-availability/internal/adapters/outbound/telemetry"
+	"github.com/claudioed/offer-availability/internal/application/errdesc"
 	"github.com/claudioed/offer-availability/internal/application/usecases"
 	"github.com/claudioed/offer-availability/internal/bootretry"
 )
@@ -106,7 +107,7 @@ func loadBootConfig() (bootConfig, error) {
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("a2a agent exited with error", "error", err)
+		slog.Error("a2a agent exited with error", "error", errdesc.Line(err))
 		os.Exit(1)
 	}
 }
