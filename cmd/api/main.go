@@ -27,11 +27,13 @@ import (
 	"context"
 	"log/slog"
 	"os"
+
+	"github.com/claudioed/offer-availability/internal/application/errdesc"
 )
 
 func main() {
 	if err := run(context.Background()); err != nil {
-		slog.Error("service exited with error", "error", err)
+		slog.Error("service exited with error", "error", errdesc.Line(err))
 		os.Exit(1)
 	}
 }

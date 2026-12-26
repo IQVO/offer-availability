@@ -31,6 +31,7 @@ The *Status* column is copied from each ADR's own `## Status` section.
 | [0015](./0015-return-completions-restock-owner-listings.md) | Return completions restock owner listings | Accepted (2026-11-14) |
 | [0016](./0016-idempotency-replay-classes.md) | Every problem type has an idempotency replay class | Accepted (2026-11-19) |
 | [0017](./0017-consumer-staleness-is-degraded-not-unready.md) | A lagging or stuck consumer is DEGRADED on /readyz, not unready | Accepted (2026-12-12) |
+| [0018](./0018-fleet-observability-standard-v2.md) | Fleet observability standard v2 | Accepted (2026-12-25) |
 
 Superseded in part: 0013's "Rule 8 is blocked on the producer payload" by [0014](./0014-received-stock-creates-owner-listings.md).
 Superseded in part: 0005 decision 4, 0011's idempotency bullet and 0002 A22 (the `keepWrites` flag and "every 4xx is stored") by [0016](./0016-idempotency-replay-classes.md).

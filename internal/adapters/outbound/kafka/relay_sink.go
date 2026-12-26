@@ -7,6 +7,7 @@ import (
 
 	segmentio "github.com/segmentio/kafka-go"
 
+	"github.com/claudioed/offer-availability/internal/adapters/kafka/producespan"
 	"github.com/claudioed/offer-availability/internal/application/outbox"
 )
 
@@ -37,7 +38,7 @@ func NewRelaySink(brokers string) *RelaySink {
 // in tests). The writer must NOT have a Topic set.
 func NewRelaySinkWithWriter(w Writer) *RelaySink { return &RelaySink{writer: w} }
 
-// Send writes msgs in one WriteMessages call.
+// Send writes msgs in one WriteMessages call, one producer span per message.
 func (s *RelaySink) Send(ctx context.Context, msgs ...outbox.Message) error {
 	if len(msgs) == 0 {
 		return nil
@@ -53,7 +54,15 @@ func (s *RelaySink) Send(ctx context.Context, msgs ...outbox.Message) error {
 		}
 		out[i] = segmentio.Message{Topic: m.Topic, Key: m.Key, Value: m.Value, Headers: headers}
 	}
-	if err := s.writer.WriteMessages(ctx, out...); err != nil {
+	ends := make([]func(error), len(out))
+	for i := range out {
+		_, ends[i] = producespan.Start(ctx, &out[i])
+	}
+	err := s.writer.WriteMessages(ctx, out...)
+	for _, end := range ends {
+		end(err)
+	}
+	if err != nil {
 		return fmt.Errorf("kafka relay sink: write %d message(s): %w", len(out), err)
 	}
 	return nil

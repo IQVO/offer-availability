@@ -75,7 +75,7 @@ type Snapshot struct {
 // (aggregate version 1).
 func New(id ID, status Status, at time.Time) (*View, error) {
 	if !id.Valid() {
-		return nil, shared.Invalid("nodeId %q is not a valid id", id)
+		return nil, shared.Invalid("nodeId is not a valid id")
 	}
 	if !status.Valid() || at.IsZero() {
 		return nil, shared.Invalid("a node observation needs a known status and an instant")
